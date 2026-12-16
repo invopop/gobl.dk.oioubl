@@ -252,6 +252,7 @@ func TestConvertCompanyIDScheme(t *testing.T) {
 		{name: "a CVR type names its register, prefixed", typ: "CVR", code: "88146328", wantScheme: "DK:CVR", wantCode: "DK88146328"},
 		{name: "the CVR code names its register, prefixed", scheme: "0184", code: "88146328", wantScheme: "DK:CVR", wantCode: "DK88146328"},
 		{name: "the CPR code names its register, unprefixed", scheme: "9901", code: "1111111118", wantScheme: "DK:CPR", wantCode: "1111111118"},
+		{name: "a register name in the extension is read as its code", scheme: "DK:CVR", code: "88146328", wantScheme: "DK:CVR", wantCode: "DK88146328"},
 		{name: "GLN falls back to ZZZ unprefixed", scheme: "0088", code: "5798009883735", wantScheme: "ZZZ", wantCode: "5798009883735"},
 		{name: "SE on the legal entity falls back to ZZZ", scheme: "0198", code: "DK88146328", wantScheme: "ZZZ", wantCode: "DK88146328"},
 		{name: "a foreign party with no scheme gets ZZZ unprefixed", country: "SE", code: "5566778899", wantScheme: "ZZZ", wantCode: "5566778899"},

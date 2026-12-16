@@ -4,7 +4,7 @@
 		"uuid": "8a51fd30-2a27-11ee-be56-0242ac120002",
 		"dig": {
 			"alg": "sha256",
-			"val": "e0139b7f65cadd0e83de705d779b876849f5c765d288d0b03ddd5bb72a28d766"
+			"val": "02074fdf9db7361b89983e8413c52358939cc76a137b7639e72ce30fd0619db4"
 		},
 		"from": "iso6523-actorid-upis::0184:16356700",
 		"to": "iso6523-actorid-upis::0088:5798009811530"
@@ -91,7 +91,7 @@
 					"scope": "legal",
 					"code": "5798009811530",
 					"ext": {
-						"iso-scheme-id": "GLN"
+						"iso-scheme-id": "0088"
 					}
 				}
 			],

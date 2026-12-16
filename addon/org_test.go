@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/invopop/gobl.dk.oioubl/addon"
+	"github.com/invopop/gobl/catalogues/iso"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/org"
 	"github.com/invopop/gobl/rules"
@@ -369,4 +370,33 @@ func TestEndpointNilsAreSkipped(t *testing.T) {
 	ep := addon.OIOUBLEndpoint(p)
 	require.NotNil(t, ep)
 	assert.Equal(t, "iso6523-actorid-upis::0184:12345674", ep.URI.String())
+}
+
+// GOBL keeps the ISO 6523 code in iso-scheme-id; the OIOUBL register names only
+// exist in the XML. A name sent there is put back as its code, so what is
+// stored is already in the one form.
+func TestNormalizeIdentityScheme(t *testing.T) {
+	tests := []struct {
+		name   string
+		scheme cbc.Code
+		want   cbc.Code
+	}{
+		{name: "a register name becomes its code", scheme: "DK:CVR", want: "0184"},
+		{name: "every register in the table is read", scheme: "GLN", want: "0088"},
+		{name: "a code is left alone", scheme: "0184", want: "0184"},
+		{name: "ZZZ names no register and is left alone", scheme: "ZZZ", want: "ZZZ"},
+		{name: "a name OIOUBL does not list is left alone", scheme: "XX:ABC", want: "XX:ABC"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			inv := testInvoiceStandard(t)
+			inv.Customer.Identities = []*org.Identity{{
+				Scope: org.IdentityScopeLegal,
+				Code:  "10000017",
+				Ext:   tax.ExtensionsOf(cbc.CodeMap{iso.ExtKeySchemeID: test.scheme}),
+			}}
+			require.NoError(t, inv.Calculate())
+			assert.Equal(t, test.want, inv.Customer.Identities[0].Ext.Get(iso.ExtKeySchemeID))
+		})
+	}
 }

@@ -20,6 +20,7 @@ func normalizeParty(p *org.Party) {
 		migrateInboxesToEndpoints(p)
 	}
 	normalizeEndpoints(p)
+	normalizeIdentitySchemes(p)
 
 	// Only a Danish tax ID gives us anything to derive from.
 	if p.TaxID == nil || p.TaxID.Country != "DK" || p.TaxID.Code == cbc.CodeEmpty {
@@ -59,6 +60,17 @@ func normalizeEndpoints(p *org.Party) {
 			// An empty URI means nothing addressable was left, such as a code
 			// that was only the prefix; leave it for validation to refuse.
 			ep.URI = uri
+		}
+	}
+}
+
+// normalizeIdentitySchemes puts the ISO 6523 code back in iso-scheme-id where
+// an identity names its register as OIOUBL spells it, such as "DK:CVR".
+// GOBL keeps only the code there; the name belongs to the XML.
+func normalizeIdentitySchemes(p *org.Party) {
+	for _, id := range p.Identities {
+		if icd, ok := ICDForRegister(id.Ext.Get(iso.ExtKeySchemeID)); ok {
+			id.Ext = id.Ext.Set(iso.ExtKeySchemeID, icd)
 		}
 	}
 }
