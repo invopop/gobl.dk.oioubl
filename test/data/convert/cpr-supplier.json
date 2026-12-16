@@ -4,7 +4,7 @@
 		"uuid": "0195ce71-dc9c-72c8-bf2c-9890a4a9f0a3",
 		"dig": {
 			"alg": "sha256",
-			"val": "e46575183b629b3f84d6fd80f522bfd3d097eac8124054a180f7b1c26d0ae3a8"
+			"val": "313fbd8c6a88b7872e1acfe3013ed47ebd29a6e7d1871908bf7be4be379179df"
 		},
 		"from": "DK:CPR:1111111118",
 		"to": "GLN:5790001968502"
@@ -36,14 +36,14 @@
 					"type": "CPR",
 					"code": "1111111118",
 					"ext": {
-						"iso-scheme-id": "DK:CPR"
+						"iso-scheme-id": "9901"
 					}
 				},
 				{
 					"type": "CPR",
 					"code": "1111111118",
 					"ext": {
-						"iso-scheme-id": "DK:CPR"
+						"iso-scheme-id": "9901"
 					}
 				}
 			],

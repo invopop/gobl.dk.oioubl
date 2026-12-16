@@ -5,7 +5,10 @@ import (
 
 	"github.com/invopop/gobl.dk.oioubl"
 	"github.com/invopop/gobl/bill"
+	"github.com/invopop/gobl/catalogues/iso"
+	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/org"
+	"github.com/invopop/gobl/tax"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -39,4 +42,77 @@ func TestConvertCustomerContactID(t *testing.T) {
 		assert.Equal(t, "bogholderi@kunde.dk", *c.ID)
 		assert.Equal(t, "bogholderi@kunde.dk", *c.ElectronicMail)
 	})
+}
+
+// An identity outside the legal and tax ones becomes a PartyIdentification,
+// whose register comes from the ISO 6523 code GOBL keeps in iso-scheme-id.
+// F-LIB183 accepts every register an endpoint may name except DK:VANS, plus
+// ZZZ for the rest, and a CVR there carries the DK prefix (F-LIB184).
+func TestConvertPartyIdentificationScheme(t *testing.T) {
+	tests := []struct {
+		name       string
+		id         *org.Identity
+		wantScheme string
+		wantCode   string
+	}{
+		{
+			name:       "a CVR type names its register, prefixed",
+			id:         &org.Identity{Type: "CVR", Code: "88146328"},
+			wantScheme: "DK:CVR", wantCode: "DK88146328",
+		},
+		{
+			name:       "the GLN code names its register",
+			id:         &org.Identity{Code: "5798009883735", Ext: schemeExt("0088")},
+			wantScheme: "GLN", wantCode: "5798009883735",
+		},
+		{
+			name:       "the SE code keeps the prefix it already has",
+			id:         &org.Identity{Code: "DK88146328", Ext: schemeExt("0198")},
+			wantScheme: "DK:SE", wantCode: "DK88146328",
+		},
+		{
+			name:       "a register OIOUBL does not accept here falls back to ZZZ",
+			id:         &org.Identity{Code: "12345678", Ext: schemeExt("9905")},
+			wantScheme: "ZZZ", wantCode: "12345678",
+		},
+		{
+			name:       "a code naming no OIOUBL register falls back to ZZZ",
+			id:         &org.Identity{Code: "552100554", Ext: schemeExt("0002")},
+			wantScheme: "ZZZ", wantCode: "552100554",
+		},
+		{
+			name:       "an identity with no scheme at all is ZZZ",
+			id:         &org.Identity{Code: "ABC-1"},
+			wantScheme: "ZZZ", wantCode: "ABC-1",
+		},
+		{
+			name:       "an identity with no extensions keeps its type as the scheme",
+			id:         &org.Identity{Type: "DK:TELEFON", Code: "33445566"},
+			wantScheme: "DK:TELEFON", wantCode: "33445566",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			env := envelopeWithCustomerEndpoint(t, "iso6523-actorid-upis::0184:88146328")
+			inv := env.Extract().(*bill.Invoice)
+			inv.Customer.Identities = []*org.Identity{
+				{Scope: org.IdentityScopeLegal, Code: "88146328"},
+				test.id,
+			}
+			require.NoError(t, env.Calculate())
+
+			doc, err := oioubl.ConvertInvoice(env)
+			require.NoError(t, err)
+
+			ids := doc.AccountingCustomerParty.Party.PartyIdentification
+			require.Len(t, ids, 1)
+			require.NotNil(t, ids[0].ID.SchemeID)
+			assert.Equal(t, test.wantScheme, *ids[0].ID.SchemeID)
+			assert.Equal(t, test.wantCode, ids[0].ID.Value)
+		})
+	}
+}
+
+func schemeExt(code cbc.Code) tax.Extensions {
+	return tax.ExtensionsOf(cbc.CodeMap{iso.ExtKeySchemeID: code})
 }

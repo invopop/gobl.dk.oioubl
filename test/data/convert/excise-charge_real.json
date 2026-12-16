@@ -4,7 +4,7 @@
 		"uuid": "019f7e8c-1a07-7406-9802-3701b585b22d",
 		"dig": {
 			"alg": "sha256",
-			"val": "310a69b868dae2a99a9518834dee2845e26727b1bd4c60eb3112404cd48c873f"
+			"val": "0cd895ea8bb02089056781b58aee79fe38cb372bcf8f1b587212d3044844ce0c"
 		},
 		"from": "DK:CVR:16356700",
 		"to": "GLN:5798000416604"
@@ -39,7 +39,7 @@
 					"scope": "legal",
 					"code": "DK16356700",
 					"ext": {
-						"iso-scheme-id": "DK:CVR"
+						"iso-scheme-id": "0184"
 					}
 				},
 				{
@@ -51,7 +51,7 @@
 				{
 					"code": "16356700",
 					"ext": {
-						"iso-scheme-id": "DK:CVR"
+						"iso-scheme-id": "0184"
 					}
 				}
 			],
@@ -99,13 +99,13 @@
 					"scope": "legal",
 					"code": "DK16356709",
 					"ext": {
-						"iso-scheme-id": "DK:CVR"
+						"iso-scheme-id": "0184"
 					}
 				},
 				{
 					"code": "5798000416604",
 					"ext": {
-						"iso-scheme-id": "GLN"
+						"iso-scheme-id": "0088"
 					}
 				}
 			],

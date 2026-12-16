@@ -1,23 +1,31 @@
 package oioubl
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/invopop/gobl.dk.oioubl/addon"
 	ubl "github.com/invopop/gobl.ubl"
 	"github.com/invopop/gobl/bill"
+	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/org"
 )
 
-// OIOUBL symbolic schemes for company identifiers (F-LIB179/189/195); the CVR
-// endpoint scheme is shared with the addon's own endpoint derivation.
+// OIOUBL register names for party identifiers (F-LIB179/183/189/195). They
+// exist only in the XML: GOBL keeps each register's ISO 6523 code in
+// iso-scheme-id, and the addon's table translates between the two.
 const (
-	schemeDKCVR = string(addon.RegisterDKCVR)
-	schemeDKSE  = string(addon.RegisterDKSE)
-	schemeDKCPR = "DK:CPR"
-	schemeZZZ   = "ZZZ"
+	schemeDKCVR  = string(addon.RegisterDKCVR)
+	schemeDKSE   = string(addon.RegisterDKSE)
+	schemeDKCPR  = "DK:CPR"
+	schemeDKVANS = "DK:VANS"
+	schemeZZZ    = "ZZZ"
 )
+
+// icdPattern is the shape of an ISO 6523 code, the only value GOBL's catalogue
+// allows in iso-scheme-id.
+var icdPattern = regexp.MustCompile(`^\d{4}$`)
 
 // applyParties reworks the parties, their addresses and the delivery: first add
 // what the base left out, then fix what it did build.
@@ -127,30 +135,34 @@ func dkPrefixed(value string) string {
 	return "DK" + value
 }
 
-// applyCompanyID picks the scheme for a company ID. The scheme the party
-// already carries wins where OIOUBL allows it in this position; a Danish party
-// that named none gets danishScheme; anything else gets ZZZ, OIOUBL's "other"
-// register. The positions differ in what they accept: legal entity F-LIB189,
-// tax scheme F-LIB195.
+// applyCompanyID names the register of a company ID. The identity's ISO 6523
+// code gives it where OIOUBL accepts that register in this position; a Danish
+// party that named none gets danishScheme; anything else gets ZZZ, OIOUBL's
+// "other" register. The positions differ in what they accept: legal entity
+// F-LIB189, tax scheme F-LIB195.
 func applyCompanyID(id *ubl.IDType, danish bool, danishScheme string, alsoAllowed ...string) {
 	if id == nil {
 		return
 	}
-	scheme := ""
-	if id.SchemeID != nil {
-		scheme = *id.SchemeID
-	}
-	if scheme != danishScheme && !slices.Contains(alsoAllowed, scheme) {
-		if scheme == "" && danish {
+	scheme := schemeZZZ
+	if id.SchemeID == nil {
+		if danish {
 			scheme = danishScheme
-		} else {
-			scheme = schemeZZZ
 		}
+	} else if name := registerName(*id.SchemeID); name == danishScheme || slices.Contains(alsoAllowed, name) {
+		scheme = name
 	}
 	id.SchemeID = ptr(scheme)
 	if scheme == schemeDKCVR || scheme == schemeDKSE {
 		id.Value = dkPrefixed(id.Value)
 	}
+}
+
+// registerName names the OIOUBL register of an ISO 6523 code, or returns ""
+// when the code names none.
+func registerName(icd string) string {
+	name, _ := addon.RegisterForICD(cbc.Code(icd))
+	return name.String()
 }
 
 // fixParty corrects a finished party for OIOUBL: DK-prefixed Danish numbers, a
@@ -173,7 +185,7 @@ func fixParty(p *ubl.Party, duties map[string]exciseDuty) {
 	danish := partyIsDanish(p)
 	for i := range p.PartyTaxScheme {
 		pts := &p.PartyTaxScheme[i]
-		applyCompanyID(pts.CompanyID, danish, schemeDKSE, schemeZZZ)
+		applyCompanyID(pts.CompanyID, danish, schemeDKSE)
 		applyPartyTaxScheme(pts.TaxScheme, duties)
 	}
 	if p.PartyLegalEntity != nil {
@@ -181,7 +193,7 @@ func fixParty(p *ubl.Party, duties map[string]exciseDuty) {
 			// OIOUBL requires CompanyID whenever PartyLegalEntity is present (F-LIB187/189); drop the element rather than leave it incomplete.
 			p.PartyLegalEntity = nil
 		} else {
-			applyCompanyID(p.PartyLegalEntity.CompanyID, danish, schemeDKCVR, schemeDKCPR, schemeZZZ)
+			applyCompanyID(p.PartyLegalEntity.CompanyID, danish, schemeDKCVR, schemeDKCPR)
 		}
 	}
 	applyPartyIdentifications(p)
@@ -200,13 +212,24 @@ func fixTaxRepParty(p *ubl.Party, duties map[string]exciseDuty) {
 	fixParty(p, duties)
 }
 
-// applyPartyIdentifications DK-prefixes DK:CVR/DK:SE PartyIdentification values
-// (F-LIB184); schemes are expected to be OIOUBL-symbolic already (F-LIB183).
+// applyPartyIdentifications names the register of each PartyIdentification
+// and DK-prefixes CVR and SE values (F-LIB184). An ISO 6523 code becomes its
+// register's name, or ZZZ where F-LIB183 has none for it: that list holds every
+// register an endpoint may name except DK:VANS. No scheme at all is ZZZ too,
+// since F-LIB183 requires one. A scheme that is no code came from the
+// identity's type, which the base writes when the identity carries no
+// extensions, and is left as the sender gave it.
 func applyPartyIdentifications(p *ubl.Party) {
 	for i := range p.PartyIdentification {
 		id := p.PartyIdentification[i].ID
-		if id == nil || id.SchemeID == nil {
-			continue
+		if id.SchemeID == nil {
+			id.SchemeID = ptr(schemeZZZ)
+		} else if icdPattern.MatchString(*id.SchemeID) {
+			name := registerName(*id.SchemeID)
+			if name == "" || name == schemeDKVANS {
+				name = schemeZZZ
+			}
+			id.SchemeID = ptr(name)
 		}
 		if s := *id.SchemeID; s == schemeDKCVR || s == schemeDKSE {
 			id.Value = dkPrefixed(id.Value)

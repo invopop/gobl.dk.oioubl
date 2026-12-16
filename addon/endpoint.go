@@ -126,6 +126,14 @@ func buildRegisterByICD() map[cbc.Code]cbc.Code {
 	return index
 }
 
+// RegisterForICD names the OIOUBL register an ISO 6523 code stands for, such
+// as "DK:CVR" for "0184", the codes Peppol has replaced included; ok is false
+// for a code that names no register OIOUBL accepts.
+func RegisterForICD(icd cbc.Code) (name cbc.Code, ok bool) {
+	name, ok = registerByICD[icd]
+	return name, ok
+}
+
 // OIOUBLEndpointURI builds the participant identifier URI of an address in the
 // given OIOUBL register, settling the code on what that register expects, as
 // "iso6523-actorid-upis::0184:12345674". The scheme is GOBL's iso.ActorIDScheme
