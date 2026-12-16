@@ -126,6 +126,28 @@ func buildRegisterByICD() map[cbc.Code]cbc.Code {
 	return index
 }
 
+// RegisterForICD names the OIOUBL register an ISO 6523 code stands for, such
+// as "DK:CVR" for "0184", the codes Peppol has replaced included; ok is false
+// for a code that names no register OIOUBL accepts.
+func RegisterForICD(icd cbc.Code) (name cbc.Code, ok bool) {
+	name, ok = registerByICD[icd]
+	return name, ok
+}
+
+// ICDForRegister returns the ISO 6523 code of an OIOUBL register, such as
+// "0184" for "DK:CVR", reading the name in any case; ok is false for a name
+// OIOUBL does not list.
+func ICDForRegister(name cbc.Code) (icd cbc.Code, ok bool) {
+	reg, ok := registerNamed(name)
+	return reg.icd, ok
+}
+
+// registerNamed finds a register by its OIOUBL name, in any case.
+func registerNamed(name cbc.Code) (reg register, ok bool) {
+	reg, ok = registers[cbc.Code(strings.ToUpper(name.String()))]
+	return reg, ok
+}
+
 // OIOUBLEndpointURI builds the participant identifier URI of an address in the
 // given OIOUBL register, settling the code on what that register expects, as
 // "iso6523-actorid-upis::0184:12345674". The scheme is GOBL's iso.ActorIDScheme
@@ -137,12 +159,11 @@ func buildRegisterByICD() map[cbc.Code]cbc.Code {
 // The URI is empty when the register is not one OIOUBL names, or when nothing
 // addressable is left, such as a code that was only the "DK" prefix.
 func OIOUBLEndpointURI(name, code cbc.Code) cbc.URI {
-	name = cbc.Code(strings.ToUpper(name.String()))
-	reg, ok := registers[name]
+	reg, ok := registerNamed(name)
 	if !ok {
 		return ""
 	}
-	if code = normalizeEndpointCode(name, code); code == cbc.CodeEmpty {
+	if code = normalizeRegisterCode(name, code); code == cbc.CodeEmpty {
 		return ""
 	}
 	// Peppol's own "<scheme>::<register>:<code>" serialisation: the doubled
@@ -191,11 +212,12 @@ func splitRegisterEndpoint(addr string) (name, code cbc.Code, ok bool) {
 	return name, cbc.Code(addr[i+1:]), true
 }
 
-// normalizeEndpointCode settles a code on what its register expects. OIOUBL
+// normalizeRegisterCode settles a code on what its register expects. OIOUBL
 // writes "DK" on both Danish numbers in the XML, but the two identifiers
 // differ: 0184 is the bare CVR, 0198 carries the prefix.
-func normalizeEndpointCode(name, code cbc.Code) cbc.Code {
-	switch registers[name].prefix {
+func normalizeRegisterCode(name, code cbc.Code) cbc.Code {
+	reg, _ := registerNamed(name)
+	switch reg.prefix {
 	case prefixNone:
 		return code
 	case prefixWire:

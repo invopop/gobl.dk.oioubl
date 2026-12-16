@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/invopop/gobl.dk.oioubl/addon"
+	"github.com/invopop/gobl/catalogues/iso"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/org"
 	"github.com/invopop/gobl/rules"
@@ -342,6 +343,24 @@ func TestSplitEndpointURI(t *testing.T) {
 	}
 }
 
+// RegisterForICD and ICDForRegister translate between the two spellings of a
+// register, the codes Peppol has replaced included on the way to a name.
+func TestRegisterICDTranslation(t *testing.T) {
+	for icd, want := range map[cbc.Code]cbc.Code{"0184": "DK:CVR", "9902": "DK:CVR", "0088": "GLN"} {
+		name, ok := addon.RegisterForICD(icd)
+		assert.True(t, ok, icd)
+		assert.Equal(t, want, name, icd)
+	}
+	_, ok := addon.RegisterForICD("0002")
+	assert.False(t, ok, "a code naming no OIOUBL register")
+
+	icd, ok := addon.ICDForRegister("DK:CPR")
+	assert.True(t, ok)
+	assert.Equal(t, cbc.Code("9901"), icd)
+	_, ok = addon.ICDForRegister("ZZZ")
+	assert.False(t, ok, "ZZZ names no register")
+}
+
 // A nil party has no endpoint, and a nil entry in the list is skipped rather
 // than dereferenced. Callers outside a Calculate pass can hand in either.
 func TestEndpointNilsAreSkipped(t *testing.T) {
@@ -351,4 +370,49 @@ func TestEndpointNilsAreSkipped(t *testing.T) {
 	ep := addon.OIOUBLEndpoint(p)
 	require.NotNil(t, ep)
 	assert.Equal(t, "iso6523-actorid-upis::0184:12345674", ep.URI.String())
+}
+
+// GOBL keeps the ISO 6523 code in iso-scheme-id; the OIOUBL register names only
+// exist in the XML. A name sent there is put back as its code, so what is
+// stored is already in the one form.
+func TestNormalizeIdentityScheme(t *testing.T) {
+	tests := []struct {
+		name     string
+		typ      cbc.Code
+		code     cbc.Code
+		scheme   cbc.Code
+		want     cbc.Code
+		wantCode cbc.Code
+	}{
+		{name: "a register name becomes its code", scheme: "DK:CVR", want: "0184"},
+		{name: "a CVR loses the DK its code leaves out", scheme: "DK:CVR", code: "DK12345674", want: "0184", wantCode: "12345674"},
+		{name: "an SE gains the DK its code holds", scheme: "DK:SE", code: "12345674", want: "0198", wantCode: "DK12345674"},
+		{name: "every register in the table is read", scheme: "GLN", want: "0088"},
+		{name: "a name is read in any case", scheme: "dk:cvr", code: "DK12345674", want: "0184", wantCode: "12345674"},
+		{name: "a code is left alone", scheme: "0184", want: "0184"},
+		{name: "ZZZ names no register and is left alone", scheme: "ZZZ", want: "ZZZ"},
+		{name: "a name OIOUBL does not list is left alone", scheme: "XX:ABC", want: "XX:ABC"},
+		{name: "a CPR type gets its code", typ: "CPR", code: "1111111118", want: "9901"},
+		{name: "a CPR type keeps a code it already has", typ: "CPR", code: "1111111118", scheme: "9901", want: "9901"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			code := test.code
+			if code == "" {
+				code = "10000017"
+			}
+			id := &org.Identity{Scope: org.IdentityScopeLegal, Type: test.typ, Code: code}
+			if test.scheme != "" {
+				id.Ext = tax.ExtensionsOf(cbc.CodeMap{iso.ExtKeySchemeID: test.scheme})
+			}
+			inv := testInvoiceStandard(t)
+			inv.Customer.Identities = []*org.Identity{id}
+			require.NoError(t, inv.Calculate())
+			assert.Equal(t, test.want, inv.Customer.Identities[0].Ext.Get(iso.ExtKeySchemeID))
+			if test.wantCode == "" {
+				test.wantCode = code
+			}
+			assert.Equal(t, test.wantCode, inv.Customer.Identities[0].Code)
+		})
+	}
 }

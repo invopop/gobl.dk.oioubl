@@ -4,6 +4,7 @@ import (
 	"github.com/invopop/gobl/catalogues/iso"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/org"
+	"github.com/invopop/gobl/regimes/dk"
 )
 
 // normalizeParty derives the endpoint and legal identity a Danish party may
@@ -20,6 +21,7 @@ func normalizeParty(p *org.Party) {
 		migrateInboxesToEndpoints(p)
 	}
 	normalizeEndpoints(p)
+	NormalizeIdentitySchemes(p)
 
 	// Only a Danish tax ID gives us anything to derive from.
 	if p.TaxID == nil || p.TaxID.Country != "DK" || p.TaxID.Code == cbc.CodeEmpty {
@@ -59,6 +61,24 @@ func normalizeEndpoints(p *org.Party) {
 			// An empty URI means nothing addressable was left, such as a code
 			// that was only the prefix; leave it for validation to refuse.
 			ep.URI = uri
+		}
+	}
+}
+
+// NormalizeIdentitySchemes puts the ISO 6523 code back in iso-scheme-id where
+// an identity names its register as OIOUBL spells it, such as "DK:CVR", and
+// settles the identity's code on what that register expects. GOBL keeps only
+// the code there; the name belongs to the XML. A CPR number gets its code from
+// its type, as EN 16931 already does for a CVR.
+func NormalizeIdentitySchemes(p *org.Party) {
+	for _, id := range p.Identities {
+		name := id.Ext.Get(iso.ExtKeySchemeID)
+		if icd, ok := ICDForRegister(name); ok {
+			id.Ext = id.Ext.Set(iso.ExtKeySchemeID, icd)
+			id.Code = normalizeRegisterCode(name, id.Code)
+		}
+		if id.Type == dk.IdentityTypeCPR {
+			id.Ext = id.Ext.SetIfEmpty(iso.ExtKeySchemeID, registers["DK:CPR"].icd)
 		}
 	}
 }

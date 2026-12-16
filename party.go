@@ -1,37 +1,44 @@
 package oioubl
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/invopop/gobl.dk.oioubl/addon"
 	ubl "github.com/invopop/gobl.ubl"
 	"github.com/invopop/gobl/bill"
+	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/org"
 )
 
-// OIOUBL symbolic schemes for company identifiers (F-LIB179/189/195); the CVR
-// endpoint scheme is shared with the addon's own endpoint derivation.
+// OIOUBL register names for party identifiers (F-LIB179/183/189/195). They
+// exist only in the XML: GOBL keeps each register's ISO 6523 code in
+// iso-scheme-id, and the addon's table translates between the two.
 const (
-	schemeDKCVR = string(addon.RegisterDKCVR)
-	schemeDKSE  = string(addon.RegisterDKSE)
-	schemeDKCPR = "DK:CPR"
-	schemeZZZ   = "ZZZ"
+	schemeDKCVR  = string(addon.RegisterDKCVR)
+	schemeDKSE   = string(addon.RegisterDKSE)
+	schemeDKCPR  = "DK:CPR"
+	schemeDKVANS = "DK:VANS"
+	schemeZZZ    = "ZZZ"
 )
+
+// icdPattern is the shape of an ISO 6523 code, the only value GOBL's catalogue
+// allows in iso-scheme-id.
+var icdPattern = regexp.MustCompile(`^\d{4}$`)
 
 // applyParties reworks the parties, their addresses and the delivery: first add
 // what the base left out, then fix what it did build.
 func (ui *Invoice) applyParties(inv *bill.Invoice) {
 	duties := dutiesByCode(inv)
-	// With an ordering seller the base already swapped these two around.
-	supplier, taxRep := inv.Supplier, (*org.Party)(nil)
-	if inv.Ordering != nil && inv.Ordering.Seller != nil {
-		supplier, taxRep = inv.Ordering.Seller, inv.Supplier
-	}
-	addPartyDetails(ui.AccountingSupplierParty.Party, supplier)
+	addPartyDetails(ui.AccountingSupplierParty.Party, inv.Supplier)
 	addPartyDetails(ui.AccountingCustomerParty.Party, inv.Customer)
 	addContactEmailID(ui.AccountingCustomerParty.Party, inv.Customer)
-	addPartyDetails(ui.TaxRepresentativeParty, taxRep)
+	if inv.Ordering != nil {
+		// The base writes the ordering seller, the party liable for the tax
+		// when the supplier is not, as the tax representative.
+		addPartyDetails(ui.TaxRepresentativeParty, inv.Ordering.Seller)
+	}
 	if inv.Payment != nil {
 		addPayeeDetails(ui.PayeeParty, inv.Payment.Payee)
 	}
@@ -40,10 +47,38 @@ func (ui *Invoice) applyParties(inv *bill.Invoice) {
 	fixParty(ui.AccountingCustomerParty.Party, duties)
 	fixParty(ui.PayeeParty, duties)
 	fixTaxRepParty(ui.TaxRepresentativeParty, duties)
+	if sp := ui.AccountingSupplierParty.Party.ServiceProviderParty; sp != nil {
+		fixParty(sp.Party, duties)
+	}
+	for _, lines := range [][]ubl.InvoiceLine{ui.InvoiceLines, ui.CreditNoteLines} {
+		for i := range lines {
+			if item := lines[i].Item; item != nil {
+				fixParty(item.ManufacturerParty, duties)
+			}
+		}
+	}
 
 	if len(ui.Delivery) > 0 {
 		applyDelivery(ui.Delivery[0], inv.Delivery)
 	}
+}
+
+// identifiedParties lists the parties an invoice has whose identities are read
+// from and written to the XML.
+func identifiedParties(inv *bill.Invoice) []*org.Party {
+	parties := []*org.Party{inv.Supplier, inv.Customer}
+	if inv.Payment != nil {
+		parties = append(parties, inv.Payment.Payee)
+	}
+	if inv.Ordering != nil {
+		parties = append(parties, inv.Ordering.Seller, inv.Ordering.Issuer)
+	}
+	for _, l := range inv.Lines {
+		if l != nil {
+			parties = append(parties, l.Seller)
+		}
+	}
+	return slices.DeleteFunc(parties, func(p *org.Party) bool { return p == nil })
 }
 
 // addPartyDetails copies over the party details the base's NewParty doesn't
@@ -127,30 +162,45 @@ func dkPrefixed(value string) string {
 	return "DK" + value
 }
 
-// applyCompanyID picks the scheme for a company ID. The scheme the party
-// already carries wins where OIOUBL allows it in this position; a Danish party
-// that named none gets danishScheme; anything else gets ZZZ, OIOUBL's "other"
-// register. The positions differ in what they accept: legal entity F-LIB189,
-// tax scheme F-LIB195.
+// applyCompanyID names the register of a company ID. An ISO 6523 code gives it
+// where OIOUBL accepts that register in this position; a Danish party that named
+// none gets danishScheme; anything else gets ZZZ, OIOUBL's "other" register.
+// Only a legal entity (F-LIB189) arrives with a code: the base writes no scheme
+// on a tax scheme (F-LIB195), so that is DK:SE on a Danish party and ZZZ on any
+// other.
 func applyCompanyID(id *ubl.IDType, danish bool, danishScheme string, alsoAllowed ...string) {
 	if id == nil {
 		return
 	}
-	scheme := ""
-	if id.SchemeID != nil {
-		scheme = *id.SchemeID
-	}
-	if scheme != danishScheme && !slices.Contains(alsoAllowed, scheme) {
-		if scheme == "" && danish {
+	scheme := schemeZZZ
+	if id.SchemeID == nil {
+		if danish {
 			scheme = danishScheme
-		} else {
-			scheme = schemeZZZ
 		}
+	} else if name := registerName(*id.SchemeID); name == danishScheme || slices.Contains(alsoAllowed, name) {
+		scheme = name
 	}
 	id.SchemeID = ptr(scheme)
 	if scheme == schemeDKCVR || scheme == schemeDKSE {
 		id.Value = dkPrefixed(id.Value)
 	}
+}
+
+// listedRegister spells a register name as OIOUBL lists it, in whatever case it
+// was given. A name OIOUBL does not list is returned unchanged.
+func listedRegister(name string) string {
+	upper := strings.ToUpper(name)
+	if _, ok := addon.ICDForRegister(cbc.Code(upper)); ok || upper == schemeZZZ {
+		return upper
+	}
+	return name
+}
+
+// registerName names the OIOUBL register of an ISO 6523 code, or returns ""
+// when the code names none.
+func registerName(icd string) string {
+	name, _ := addon.RegisterForICD(cbc.Code(icd))
+	return name.String()
 }
 
 // fixParty corrects a finished party for OIOUBL: DK-prefixed Danish numbers, a
@@ -173,7 +223,7 @@ func fixParty(p *ubl.Party, duties map[string]exciseDuty) {
 	danish := partyIsDanish(p)
 	for i := range p.PartyTaxScheme {
 		pts := &p.PartyTaxScheme[i]
-		applyCompanyID(pts.CompanyID, danish, schemeDKSE, schemeZZZ)
+		applyCompanyID(pts.CompanyID, danish, schemeDKSE)
 		applyPartyTaxScheme(pts.TaxScheme, duties)
 	}
 	if p.PartyLegalEntity != nil {
@@ -181,7 +231,7 @@ func fixParty(p *ubl.Party, duties map[string]exciseDuty) {
 			// OIOUBL requires CompanyID whenever PartyLegalEntity is present (F-LIB187/189); drop the element rather than leave it incomplete.
 			p.PartyLegalEntity = nil
 		} else {
-			applyCompanyID(p.PartyLegalEntity.CompanyID, danish, schemeDKCVR, schemeDKCPR, schemeZZZ)
+			applyCompanyID(p.PartyLegalEntity.CompanyID, danish, schemeDKCVR, schemeDKCPR)
 		}
 	}
 	applyPartyIdentifications(p)
@@ -200,18 +250,42 @@ func fixTaxRepParty(p *ubl.Party, duties map[string]exciseDuty) {
 	fixParty(p, duties)
 }
 
-// applyPartyIdentifications DK-prefixes DK:CVR/DK:SE PartyIdentification values
-// (F-LIB184); schemes are expected to be OIOUBL-symbolic already (F-LIB183).
+// partyIDOnlySchemes are the schemes F-LIB183 lists for a PartyIdentification
+// that name no register, the SEPA one the base writes for a creditor ID among
+// them.
+var partyIDOnlySchemes = []string{"DK:TELEFON", "IS:VSKNR", "NO:EFO", "NO:NOBB", "NO:NODI", "SEPA"}
+
+// applyPartyIdentifications names the scheme of each PartyIdentification as
+// F-LIB183 lists it, from an ISO 6523 code or a name in any case, or ZZZ where
+// it lists none, and DK-prefixes CVR and SE values (F-LIB184).
 func applyPartyIdentifications(p *ubl.Party) {
 	for i := range p.PartyIdentification {
 		id := p.PartyIdentification[i].ID
-		if id == nil || id.SchemeID == nil {
-			continue
-		}
+		id.SchemeID = ptr(partyIDScheme(id.SchemeID))
 		if s := *id.SchemeID; s == schemeDKCVR || s == schemeDKSE {
 			id.Value = dkPrefixed(id.Value)
 		}
 	}
+}
+
+// partyIDScheme spells a PartyIdentification scheme as F-LIB183 lists it: every
+// register an endpoint may name except DK:VANS, the schemes that name none, and
+// ZZZ for anything else, a missing scheme included.
+func partyIDScheme(scheme *string) string {
+	if scheme == nil {
+		return schemeZZZ
+	}
+	name := strings.ToUpper(*scheme)
+	if icdPattern.MatchString(name) {
+		name = registerName(name)
+	}
+	if _, ok := addon.ICDForRegister(cbc.Code(name)); ok && name != schemeDKVANS {
+		return name
+	}
+	if slices.Contains(partyIDOnlySchemes, name) {
+		return name
+	}
+	return schemeZZZ
 }
 
 // partyIsDanish decides DK:SE/DK:CVR vs the ZZZ "other" scheme. The postal

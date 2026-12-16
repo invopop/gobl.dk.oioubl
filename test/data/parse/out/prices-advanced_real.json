@@ -27,13 +27,13 @@
 				"scope": "legal",
 				"code": "16356700",
 				"ext": {
-					"iso-scheme-id": "DK:CVR"
+					"iso-scheme-id": "0184"
 				}
 			},
 			{
 				"code": "16356700",
 				"ext": {
-					"iso-scheme-id": "DK:CVR"
+					"iso-scheme-id": "0184"
 				}
 			}
 		],
@@ -80,7 +80,7 @@
 			{
 				"code": "5798000416604",
 				"ext": {
-					"iso-scheme-id": "GLN"
+					"iso-scheme-id": "0088"
 				}
 			}
 		],
