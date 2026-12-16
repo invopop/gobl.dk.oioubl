@@ -1,13 +1,17 @@
 package oioubl_test
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
+	"github.com/invopop/gobl"
 	"github.com/invopop/gobl.dk.oioubl"
 	ubl "github.com/invopop/gobl.ubl"
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/catalogues/iso"
 	"github.com/invopop/gobl/cbc"
+	"github.com/invopop/gobl/dsig"
 	"github.com/invopop/gobl/org"
 	"github.com/invopop/gobl/tax"
 	"github.com/stretchr/testify/assert"
@@ -117,6 +121,55 @@ func TestConvertPartyIdentificationScheme(t *testing.T) {
 			assert.Equal(t, test.wantCode, ids[0].ID.Value)
 		})
 	}
+}
+
+// An envelope stored before register names became codes may still name one in
+// iso-scheme-id, such as "DK:CPR". It already declares the addon and is signed,
+// so it is never calculated again; it converts as if the normalizer had run,
+// and the caller's envelope is left as it was.
+func TestConvertStoredRegisterName(t *testing.T) {
+	t.Run("a CPR supplier converts as one stored with codes", func(t *testing.T) {
+		env := loadTestEnvelope(t, filepath.Join(getConvertPath(), "stored", "cpr-supplier.json"))
+		inv := env.Extract().(*bill.Invoice)
+		require.Equal(t, cbc.Code("DK:CPR"), inv.Supplier.Identities[0].Ext.Get(iso.ExtKeySchemeID))
+		signAsStored(t, env)
+
+		doc, err := oioubl.ConvertInvoice(env)
+		require.NoError(t, err)
+		data, err := oioubl.Bytes(doc)
+		require.NoError(t, err)
+
+		want, err := os.ReadFile(filepath.Join(getConvertPath(), "out", "cpr-supplier.xml"))
+		require.NoError(t, err)
+		assert.Equal(t, string(want), string(data))
+		assert.Equal(t, cbc.Code("DK:CPR"), inv.Supplier.Identities[0].Ext.Get(iso.ExtKeySchemeID))
+		assert.NoError(t, env.Validate(), "the digest no longer matches: the document was changed")
+	})
+
+	for _, name := range []cbc.Code{"DK:CVR", "dk:cvr"} {
+		t.Run(name.String()+" on a prefixed CVR names its register", func(t *testing.T) {
+			env := loadTestEnvelope(t, filepath.Join(getConvertPath(), "happy-path_real.json"))
+			inv := env.Extract().(*bill.Invoice)
+			inv.Supplier.Identities[0].Code = "DK12345674"
+			inv.Supplier.Identities[0].Ext = schemeExt(name)
+			signAsStored(t, env)
+
+			doc, err := oioubl.ConvertInvoice(env)
+			require.NoError(t, err)
+			data, err := oioubl.Bytes(doc)
+			require.NoError(t, err)
+			assert.Contains(t, string(data), `<cbc:CompanyID schemeID="DK:CVR">DK12345674</cbc:CompanyID>`)
+		})
+	}
+}
+
+// signAsStored seals the envelope the way silo stores it: digest, then signature.
+func signAsStored(t *testing.T, env *gobl.Envelope) {
+	t.Helper()
+	digest, err := env.Digest()
+	require.NoError(t, err)
+	env.Head.Digest = digest
+	require.NoError(t, env.Sign(dsig.NewES256Key()))
 }
 
 func schemeExt(code cbc.Code) tax.Extensions {

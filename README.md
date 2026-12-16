@@ -61,9 +61,9 @@ Both target the OIOUBL 2.1 profile, schematron v1.17.2.
   tax registration's scheme is not translated: `PartyTaxScheme` names `DK:SE` on
   a Danish party and `ZZZ` on any other. A name sent in `iso-scheme-id`, such as
   `DK:CVR`, is read in any case and normalized to its code when the envelope is
-  calculated; one still there at conversion is refused. The parser reads the
-  names back as codes; `ZZZ` has none, so it leaves the identity without a
-  scheme.
+  calculated. The converter normalizes its own copy the same way, so an envelope
+  stored and signed with a name still converts. The parser reads the names back
+  as codes; `ZZZ` has none, so it leaves the identity without a scheme.
 - **Invoice / credit note** — the document type must be an OIOUBL-supported code
   (325/380/393, or 381 for a credit note), the customer must resolve to an
   endpoint for NemHandel to route to, every line needs a VAT category and a

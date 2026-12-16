@@ -1,7 +1,6 @@
 package oioubl
 
 import (
-	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -9,7 +8,6 @@ import (
 	"github.com/invopop/gobl.dk.oioubl/addon"
 	ubl "github.com/invopop/gobl.ubl"
 	"github.com/invopop/gobl/bill"
-	"github.com/invopop/gobl/catalogues/iso"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/org"
 )
@@ -65,47 +63,22 @@ func (ui *Invoice) applyParties(inv *bill.Invoice) {
 	}
 }
 
-// checkIdentitySchemes refuses a party identity that names its register the
-// way OIOUBL spells it. The addon's normalizer turns such a name into its code,
-// but an envelope that already declares the addon is not calculated again, and
-// writing the name as ZZZ would drop the register without a word.
-func checkIdentitySchemes(inv *bill.Invoice) error {
-	for _, rp := range identifiedParties(inv) {
-		for _, id := range rp.party.Identities {
-			name := id.Ext.Get(iso.ExtKeySchemeID)
-			if icd, ok := addon.ICDForRegister(name); ok {
-				return fmt.Errorf("%w: %s identity %q has %q, the ISO 6523 code is %q",
-					ErrRegisterNameInScheme, rp.role, id.Code, name, icd)
-			}
-		}
-	}
-	return nil
-}
-
-// rolePlayer is a party and the role it has on the invoice.
-type rolePlayer struct {
-	role  string
-	party *org.Party
-}
-
 // identifiedParties lists the parties an invoice has whose identities are read
 // from and written to the XML.
-func identifiedParties(inv *bill.Invoice) []rolePlayer {
-	parties := []rolePlayer{{"supplier", inv.Supplier}, {"customer", inv.Customer}}
+func identifiedParties(inv *bill.Invoice) []*org.Party {
+	parties := []*org.Party{inv.Supplier, inv.Customer}
 	if inv.Payment != nil {
-		parties = append(parties, rolePlayer{"payee", inv.Payment.Payee})
+		parties = append(parties, inv.Payment.Payee)
 	}
 	if inv.Ordering != nil {
-		parties = append(parties,
-			rolePlayer{"ordering seller", inv.Ordering.Seller},
-			rolePlayer{"ordering issuer", inv.Ordering.Issuer})
+		parties = append(parties, inv.Ordering.Seller, inv.Ordering.Issuer)
 	}
-	for i, l := range inv.Lines {
+	for _, l := range inv.Lines {
 		if l != nil {
-			parties = append(parties, rolePlayer{fmt.Sprintf("line %d seller", i+1), l.Seller})
+			parties = append(parties, l.Seller)
 		}
 	}
-	return slices.DeleteFunc(parties, func(rp rolePlayer) bool { return rp.party == nil })
+	return slices.DeleteFunc(parties, func(p *org.Party) bool { return p == nil })
 }
 
 // addPartyDetails copies over the party details the base's NewParty doesn't

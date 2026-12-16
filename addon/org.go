@@ -21,7 +21,7 @@ func normalizeParty(p *org.Party) {
 		migrateInboxesToEndpoints(p)
 	}
 	normalizeEndpoints(p)
-	normalizeIdentitySchemes(p)
+	NormalizeIdentitySchemes(p)
 
 	// Only a Danish tax ID gives us anything to derive from.
 	if p.TaxID == nil || p.TaxID.Country != "DK" || p.TaxID.Code == cbc.CodeEmpty {
@@ -65,12 +65,12 @@ func normalizeEndpoints(p *org.Party) {
 	}
 }
 
-// normalizeIdentitySchemes puts the ISO 6523 code back in iso-scheme-id where
+// NormalizeIdentitySchemes puts the ISO 6523 code back in iso-scheme-id where
 // an identity names its register as OIOUBL spells it, such as "DK:CVR", and
 // settles the identity's code on what that register expects. GOBL keeps only
 // the code there; the name belongs to the XML. A CPR number gets its code from
 // its type, as EN 16931 already does for a CVR.
-func normalizeIdentitySchemes(p *org.Party) {
+func NormalizeIdentitySchemes(p *org.Party) {
 	for _, id := range p.Identities {
 		name := id.Ext.Get(iso.ExtKeySchemeID)
 		if icd, ok := ICDForRegister(name); ok {

@@ -36,8 +36,8 @@ func (ui *Invoice) addGOBLDetails(inv *bill.Invoice, details oioublDetails) {
 	markLegalIdentity(inv.Supplier)
 	markLegalIdentity(inv.Customer)
 
-	for _, rp := range identifiedParties(inv) {
-		dropZZZSchemes(rp.party)
+	for _, p := range identifiedParties(inv) {
+		dropZZZSchemes(p)
 	}
 
 	// OIOUBL omits the credit-note type code; the root element decides.
