@@ -157,6 +157,39 @@ func TestParseIdentitySchemes(t *testing.T) {
 	assert.Equal(t, cbc.Code("0088"), gln.Ext.Get(iso.ExtKeySchemeID))
 }
 
+// A line's seller and the party that issued the invoice for the supplier come
+// back under the same schemes as every other party.
+func TestParseOtherPartiesIdentitySchemes(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("test", "data", "convert", "out", "cvr-identity.xml"))
+	require.NoError(t, err)
+	const cvr = `<cbc:CompanyID schemeID="DK:CVR">DK88146328</cbc:CompanyID>`
+	require.Equal(t, 2, strings.Count(string(data), cvr), "one for each party")
+
+	tests := []struct {
+		name, scheme, value string
+		want, wantCode      cbc.Code
+	}{
+		{name: "ZZZ leaves no scheme", scheme: "ZZZ", value: "ABC-1", wantCode: "ABC-1"},
+		{name: "zzz leaves no scheme", scheme: "zzz", value: "ABC-1", wantCode: "ABC-1"},
+		{name: "DK:CVR is 0184 with the bare number", scheme: "DK:CVR", value: "DK88146328", want: "0184", wantCode: "88146328"},
+		{name: "DK:SE is 0198 with the prefix", scheme: "DK:SE", value: "DK88146328", want: "0198", wantCode: "DK88146328"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			inv, err := convertString(t, strings.ReplaceAll(string(data), cvr,
+				`<cbc:CompanyID schemeID="`+test.scheme+`">`+test.value+`</cbc:CompanyID>`))
+			require.NoError(t, err)
+			require.NotNil(t, inv.Ordering)
+			for role, p := range map[string]*org.Party{"issuer": inv.Ordering.Issuer, "line seller": inv.Lines[0].Seller} {
+				require.NotNil(t, p, role)
+				require.NotEmpty(t, p.Identities, role)
+				assert.Equal(t, test.want, p.Identities[0].Ext.Get(iso.ExtKeySchemeID), role)
+				assert.Equal(t, test.wantCode, p.Identities[0].Code, role)
+			}
+		})
+	}
+}
+
 func TestParseRegisterNamesInAnyCase(t *testing.T) {
 	const (
 		endpoint = `<cbc:EndpointID schemeID="DK:CVR">DK10000017</cbc:EndpointID>`

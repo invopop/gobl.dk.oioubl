@@ -70,10 +70,27 @@ func (ui *Invoice) applyParties(inv *bill.Invoice) {
 // but an envelope that already declares the addon is not calculated again, and
 // writing the name as ZZZ would drop the register without a word.
 func checkIdentitySchemes(inv *bill.Invoice) error {
-	type rolePlayer struct {
-		role  string
-		party *org.Party
+	for _, rp := range identifiedParties(inv) {
+		for _, id := range rp.party.Identities {
+			name := id.Ext.Get(iso.ExtKeySchemeID)
+			if icd, ok := addon.ICDForRegister(name); ok {
+				return fmt.Errorf("%w: %s identity %q has %q, the ISO 6523 code is %q",
+					ErrRegisterNameInScheme, rp.role, id.Code, name, icd)
+			}
+		}
 	}
+	return nil
+}
+
+// rolePlayer is a party and the role it has on the invoice.
+type rolePlayer struct {
+	role  string
+	party *org.Party
+}
+
+// identifiedParties lists the parties an invoice has whose identities are read
+// from and written to the XML.
+func identifiedParties(inv *bill.Invoice) []rolePlayer {
 	parties := []rolePlayer{{"supplier", inv.Supplier}, {"customer", inv.Customer}}
 	if inv.Payment != nil {
 		parties = append(parties, rolePlayer{"payee", inv.Payment.Payee})
@@ -88,19 +105,7 @@ func checkIdentitySchemes(inv *bill.Invoice) error {
 			parties = append(parties, rolePlayer{fmt.Sprintf("line %d seller", i+1), l.Seller})
 		}
 	}
-	for _, rp := range parties {
-		if rp.party == nil {
-			continue
-		}
-		for _, id := range rp.party.Identities {
-			name := id.Ext.Get(iso.ExtKeySchemeID)
-			if icd, ok := addon.ICDForRegister(name); ok {
-				return fmt.Errorf("%w: %s identity %q has %q, the ISO 6523 code is %q",
-					ErrRegisterNameInScheme, rp.role, id.Code, name, icd)
-			}
-		}
-	}
-	return nil
+	return slices.DeleteFunc(parties, func(rp rolePlayer) bool { return rp.party == nil })
 }
 
 // addPartyDetails copies over the party details the base's NewParty doesn't

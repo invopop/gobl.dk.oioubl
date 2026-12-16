@@ -3,7 +3,6 @@ package oioubl
 import (
 	"strings"
 
-	"github.com/invopop/gobl.dk.oioubl/addon"
 	ubl "github.com/invopop/gobl.ubl"
 	"github.com/invopop/gobl/catalogues/iso"
 	"github.com/invopop/gobl/cbc"
@@ -134,28 +133,13 @@ func markLegalIdentity(p *org.Party) {
 	}
 }
 
-// codeIdentitySchemes puts back the ISO 6523 code GOBL keeps in iso-scheme-id
-// where the generic parser copied OIOUBL's register name. ZZZ, the "other"
-// register, has no code, so it leaves no scheme; a name with no code is kept
-// as it came. An SE number gets back the DK that stripParties took off, since
-// under 0198 the prefix is part of the identifier.
-func codeIdentitySchemes(p *org.Party) {
-	if p == nil {
-		return
-	}
+// dropZZZSchemes leaves an identity under ZZZ, OIOUBL's "other" register, with
+// no scheme, since ZZZ has no ISO 6523 code. The names that have one become
+// their code in the addon's normalizer, when the invoice is calculated.
+func dropZZZSchemes(p *org.Party) {
 	for _, id := range p.Identities {
-		name := id.Ext.Get(iso.ExtKeySchemeID)
-		if name == schemeZZZ {
+		if listedRegister(id.Ext.Get(iso.ExtKeySchemeID).String()) == schemeZZZ {
 			id.Ext = id.Ext.Delete(iso.ExtKeySchemeID)
-			continue
-		}
-		icd, ok := addon.ICDForRegister(name)
-		if !ok {
-			continue
-		}
-		id.Ext = id.Ext.Set(iso.ExtKeySchemeID, icd)
-		if name.String() == schemeDKSE {
-			id.Code = cbc.Code(dkPrefixed(id.Code.String()))
 		}
 	}
 }
