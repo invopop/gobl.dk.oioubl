@@ -132,6 +132,33 @@
 			{
 				"i": 1,
 				"quantity": "20",
+				"seller": {
+					"name": "Underleverandør ApS",
+					"identities": [
+						{
+							"scope": "legal",
+							"type": "CVR",
+							"code": "88146328",
+							"ext": {
+								"iso-scheme-id": "0184"
+							}
+						},
+						{
+							"code": "5798009883735",
+							"ext": {
+								"iso-scheme-id": "0088"
+							}
+						}
+					],
+					"addresses": [
+						{
+							"street": "Vestergade",
+							"locality": "Odense",
+							"code": "5000",
+							"country": "DK"
+						}
+					]
+				},
 				"item": {
 					"name": "Development services",
 					"price": "90.00",
@@ -152,7 +179,34 @@
 			}
 		],
 		"ordering": {
-			"cost": "5050"
+			"cost": "5050",
+			"issuer": {
+				"name": "Fakturaservice ApS",
+				"identities": [
+					{
+						"scope": "legal",
+						"type": "CVR",
+						"code": "88146328",
+						"ext": {
+							"iso-scheme-id": "0184"
+						}
+					},
+					{
+						"code": "5798009883735",
+						"ext": {
+							"iso-scheme-id": "0088"
+						}
+					}
+				],
+				"addresses": [
+					{
+						"street": "Vestergade",
+						"locality": "Odense",
+						"code": "5000",
+						"country": "DK"
+					}
+				]
+			}
 		},
 		"payment": {
 			"terms": {

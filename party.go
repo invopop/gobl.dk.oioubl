@@ -48,6 +48,16 @@ func (ui *Invoice) applyParties(inv *bill.Invoice) {
 	fixParty(ui.AccountingCustomerParty.Party, duties)
 	fixParty(ui.PayeeParty, duties)
 	fixTaxRepParty(ui.TaxRepresentativeParty, duties)
+	if sp := ui.AccountingSupplierParty.Party.ServiceProviderParty; sp != nil {
+		fixParty(sp.Party, duties)
+	}
+	for _, lines := range [][]ubl.InvoiceLine{ui.InvoiceLines, ui.CreditNoteLines} {
+		for i := range lines {
+			if item := lines[i].Item; item != nil {
+				fixParty(item.ManufacturerParty, duties)
+			}
+		}
+	}
 
 	if len(ui.Delivery) > 0 {
 		applyDelivery(ui.Delivery[0], inv.Delivery)

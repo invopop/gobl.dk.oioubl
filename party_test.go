@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/invopop/gobl.dk.oioubl"
+	ubl "github.com/invopop/gobl.ubl"
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/catalogues/iso"
 	"github.com/invopop/gobl/cbc"
@@ -115,4 +116,43 @@ func TestConvertPartyIdentificationScheme(t *testing.T) {
 
 func schemeExt(code cbc.Code) tax.Extensions {
 	return tax.ExtensionsOf(cbc.CodeMap{iso.ExtKeySchemeID: code})
+}
+
+// Every party the base writes names its registers the same way, not only the
+// four the invoice is about: a line's seller (Item/ManufacturerParty) and the
+// party that issued the invoice for the supplier (ServiceProviderParty).
+func TestConvertOtherPartiesNameTheirRegisters(t *testing.T) {
+	party := func() *org.Party {
+		return &org.Party{
+			Name: "Underleverandør ApS",
+			Identities: []*org.Identity{
+				{Scope: org.IdentityScopeLegal, Type: "CVR", Code: "88146328"},
+				{Code: "5798009883735", Ext: schemeExt("0088")},
+			},
+			Addresses: []*org.Address{{Street: "Vestergade", Locality: "Odense", Code: "5000", Country: "DK"}},
+		}
+	}
+	env := envelopeWithCustomerEndpoint(t, "iso6523-actorid-upis::0184:88146328")
+	inv := env.Extract().(*bill.Invoice)
+	inv.Lines[0].Seller = party()
+	inv.Ordering = &bill.Ordering{Issuer: party()}
+	require.NoError(t, env.Calculate())
+
+	doc, err := oioubl.ConvertInvoice(env)
+	require.NoError(t, err)
+
+	seller := doc.InvoiceLines[0].Item.ManufacturerParty
+	issuer := doc.AccountingSupplierParty.Party.ServiceProviderParty
+	require.NotNil(t, seller)
+	require.NotNil(t, issuer)
+	for name, p := range map[string]*ubl.Party{"line seller": seller, "issuer": issuer.Party} {
+		t.Run(name, func(t *testing.T) {
+			require.NotNil(t, p.PartyLegalEntity)
+			require.NotNil(t, p.PartyLegalEntity.CompanyID)
+			assert.Equal(t, "DK:CVR", *p.PartyLegalEntity.CompanyID.SchemeID)
+			assert.Equal(t, "DK88146328", p.PartyLegalEntity.CompanyID.Value)
+			require.Len(t, p.PartyIdentification, 1)
+			assert.Equal(t, "GLN", *p.PartyIdentification[0].ID.SchemeID)
+		})
+	}
 }

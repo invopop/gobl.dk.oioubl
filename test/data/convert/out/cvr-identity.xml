@@ -43,6 +43,29 @@
       <cac:Contact>
         <cbc:ElectronicMail>billing@example.com</cbc:ElectronicMail>
       </cac:Contact>
+      <cac:ServiceProviderParty>
+        <cac:Party>
+          <cac:PartyIdentification>
+            <cbc:ID schemeID="GLN">5798009883735</cbc:ID>
+          </cac:PartyIdentification>
+          <cac:PartyName>
+            <cbc:Name>Fakturaservice ApS</cbc:Name>
+          </cac:PartyName>
+          <cac:PostalAddress>
+            <cbc:AddressFormatCode listAgencyID="320" listID="urn:oioubl:codelist:addressformatcode-1.1">StructuredLax</cbc:AddressFormatCode>
+            <cbc:StreetName>Vestergade</cbc:StreetName>
+            <cbc:CityName>Odense</cbc:CityName>
+            <cbc:PostalZone>5000</cbc:PostalZone>
+            <cac:Country>
+              <cbc:IdentificationCode>DK</cbc:IdentificationCode>
+            </cac:Country>
+          </cac:PostalAddress>
+          <cac:PartyLegalEntity>
+            <cbc:RegistrationName>Fakturaservice ApS</cbc:RegistrationName>
+            <cbc:CompanyID schemeID="DK:CVR">DK88146328</cbc:CompanyID>
+          </cac:PartyLegalEntity>
+        </cac:Party>
+      </cac:ServiceProviderParty>
     </cac:Party>
   </cac:AccountingSupplierParty>
   <cac:AccountingCustomerParty>
@@ -150,6 +173,27 @@
           <cbc:Name>Moms</cbc:Name>
         </cac:TaxScheme>
       </cac:ClassifiedTaxCategory>
+      <cac:ManufacturerParty>
+        <cac:PartyIdentification>
+          <cbc:ID schemeID="GLN">5798009883735</cbc:ID>
+        </cac:PartyIdentification>
+        <cac:PartyName>
+          <cbc:Name>Underleverandør ApS</cbc:Name>
+        </cac:PartyName>
+        <cac:PostalAddress>
+          <cbc:AddressFormatCode listAgencyID="320" listID="urn:oioubl:codelist:addressformatcode-1.1">StructuredLax</cbc:AddressFormatCode>
+          <cbc:StreetName>Vestergade</cbc:StreetName>
+          <cbc:CityName>Odense</cbc:CityName>
+          <cbc:PostalZone>5000</cbc:PostalZone>
+          <cac:Country>
+            <cbc:IdentificationCode>DK</cbc:IdentificationCode>
+          </cac:Country>
+        </cac:PostalAddress>
+        <cac:PartyLegalEntity>
+          <cbc:RegistrationName>Underleverandør ApS</cbc:RegistrationName>
+          <cbc:CompanyID schemeID="DK:CVR">DK88146328</cbc:CompanyID>
+        </cac:PartyLegalEntity>
+      </cac:ManufacturerParty>
     </cac:Item>
     <cac:Price>
       <cbc:PriceAmount currencyID="EUR">90.00</cbc:PriceAmount>
