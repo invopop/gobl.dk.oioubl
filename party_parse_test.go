@@ -103,7 +103,7 @@ func TestParseRecoversZZZScheme(t *testing.T) {
 	assert.Equal(t, "0088", inv.Customer.Identities[0].Ext.Get(iso.ExtKeySchemeID).String())
 }
 
-func TestParseKeepsZZZWhenNothingNamesIt(t *testing.T) {
+func TestParseDropsZZZWhenNothingNamesIt(t *testing.T) {
 	// The endpoint names a register for a different value, so it says nothing
 	// about this identity. ZZZ is OIOUBL's "other" register and has no ISO 6523
 	// code, so the identity comes back with no scheme.

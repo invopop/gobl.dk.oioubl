@@ -189,11 +189,12 @@ func dkPrefixed(value string) string {
 	return "DK" + value
 }
 
-// applyCompanyID names the register of a company ID. The identity's ISO 6523
-// code gives it where OIOUBL accepts that register in this position; a Danish
-// party that named none gets danishScheme; anything else gets ZZZ, OIOUBL's
-// "other" register. The positions differ in what they accept: legal entity
-// F-LIB189, tax scheme F-LIB195.
+// applyCompanyID names the register of a company ID. An ISO 6523 code gives it
+// where OIOUBL accepts that register in this position; a Danish party that named
+// none gets danishScheme; anything else gets ZZZ, OIOUBL's "other" register.
+// Only a legal entity (F-LIB189) arrives with a code: the base writes no scheme
+// on a tax scheme (F-LIB195), so that is DK:SE on a Danish party and ZZZ on any
+// other.
 func applyCompanyID(id *ubl.IDType, danish bool, danishScheme string, alsoAllowed ...string) {
 	if id == nil {
 		return

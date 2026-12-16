@@ -164,7 +164,8 @@ func TestConvertOtherPartiesNameTheirRegisters(t *testing.T) {
 
 // The ordering seller is the party liable for the tax when the supplier is
 // not, which the base writes as the tax representative. The supplier keeps its
-// own endpoint and address, and the tax representative gets the seller's.
+// own endpoint and address; the tax representative gets the seller's address
+// and no endpoint, which OIOUBL does not allow there.
 func TestConvertOrderingSellerIsTaxRepresentative(t *testing.T) {
 	env := envelopeWithCustomerEndpoint(t, "iso6523-actorid-upis::0184:88146328")
 	inv := env.Extract().(*bill.Invoice)
