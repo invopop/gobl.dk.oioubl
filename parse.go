@@ -29,10 +29,21 @@ func (ui *Invoice) addGOBLDetails(inv *bill.Invoice, details oioublDetails) {
 	if inv.Payment != nil {
 		addPartyContact(inv.Payment.Payee, ui.PayeeParty)
 	}
+	// These read OIOUBL's register names, so they run before the names become
+	// the codes GOBL keeps.
 	recoverIdentityScheme(inv.Supplier, ui.AccountingSupplierParty.Party)
 	recoverIdentityScheme(inv.Customer, ui.AccountingCustomerParty.Party)
 	markLegalIdentity(inv.Supplier)
 	markLegalIdentity(inv.Customer)
+
+	codeIdentitySchemes(inv.Supplier)
+	codeIdentitySchemes(inv.Customer)
+	if inv.Payment != nil {
+		codeIdentitySchemes(inv.Payment.Payee)
+	}
+	if inv.Ordering != nil {
+		codeIdentitySchemes(inv.Ordering.Seller)
+	}
 
 	// OIOUBL omits the credit-note type code; the root element decides.
 	if ui.XMLName.Local == rootNameCreditNote && inv.Type == bill.InvoiceTypeOther {

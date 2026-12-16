@@ -3,6 +3,7 @@ package oioubl
 import (
 	"strings"
 
+	"github.com/invopop/gobl.dk.oioubl/addon"
 	ubl "github.com/invopop/gobl.ubl"
 	"github.com/invopop/gobl/catalogues/iso"
 	"github.com/invopop/gobl/cbc"
@@ -124,6 +125,32 @@ func markLegalIdentity(p *org.Party) {
 		case schemeDKCVR, schemeDKCPR:
 			id.Scope = org.IdentityScopeLegal
 			return
+		}
+	}
+}
+
+// codeIdentitySchemes puts back the ISO 6523 code GOBL keeps in iso-scheme-id
+// where the generic parser copied OIOUBL's register name. ZZZ, the "other"
+// register, has no code, so it leaves no scheme; a name with no code is kept
+// as it came. An SE number gets back the DK that stripParties took off, since
+// under 0198 the prefix is part of the identifier.
+func codeIdentitySchemes(p *org.Party) {
+	if p == nil {
+		return
+	}
+	for _, id := range p.Identities {
+		name := id.Ext.Get(iso.ExtKeySchemeID)
+		if name == schemeZZZ {
+			id.Ext = id.Ext.Delete(iso.ExtKeySchemeID)
+			continue
+		}
+		icd, ok := addon.ICDForRegister(name)
+		if !ok {
+			continue
+		}
+		id.Ext = id.Ext.Set(iso.ExtKeySchemeID, icd)
+		if name.String() == schemeDKSE {
+			id.Code = cbc.Code(dkPrefixed(id.Code.String()))
 		}
 	}
 }

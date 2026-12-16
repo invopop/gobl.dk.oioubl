@@ -10,6 +10,7 @@ import (
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/catalogues/iso"
 	"github.com/invopop/gobl/cbc"
+	"github.com/invopop/gobl/org"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -86,7 +87,8 @@ func TestParsePayeeContactID(t *testing.T) {
 
 func TestParseRecoversZZZScheme(t *testing.T) {
 	// OIOUBL cannot name a GLN on the legal entity, so a sender writes ZZZ and
-	// leaves the register on the endpoint; the identity should come back as GLN.
+	// leaves the register on the endpoint; the identity should come back with
+	// the GLN's ISO 6523 code.
 	doc := strings.NewReplacer(
 		`<cbc:EndpointID schemeID="DK:CVR">DK10000017</cbc:EndpointID>`,
 		`<cbc:EndpointID schemeID="GLN">5790001968502</cbc:EndpointID>`,
@@ -98,12 +100,13 @@ func TestParseRecoversZZZScheme(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, inv.Customer)
 	require.NotEmpty(t, inv.Customer.Identities)
-	assert.Equal(t, "GLN", inv.Customer.Identities[0].Ext.Get(iso.ExtKeySchemeID).String())
+	assert.Equal(t, "0088", inv.Customer.Identities[0].Ext.Get(iso.ExtKeySchemeID).String())
 }
 
 func TestParseKeepsZZZWhenNothingNamesIt(t *testing.T) {
 	// The endpoint names a register for a different value, so it says nothing
-	// about this identity and ZZZ has to stand.
+	// about this identity. ZZZ is OIOUBL's "other" register and has no ISO 6523
+	// code, so the identity comes back with no scheme.
 	doc := strings.NewReplacer(
 		`<cbc:EndpointID schemeID="DK:CVR">DK10000017</cbc:EndpointID>`,
 		`<cbc:EndpointID schemeID="GLN">5790001968502</cbc:EndpointID>`,
@@ -115,5 +118,66 @@ func TestParseKeepsZZZWhenNothingNamesIt(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, inv.Customer)
 	require.NotEmpty(t, inv.Customer.Identities)
-	assert.Equal(t, "ZZZ", inv.Customer.Identities[0].Ext.Get(iso.ExtKeySchemeID).String())
+	assert.False(t, inv.Customer.Identities[0].Ext.Has(iso.ExtKeySchemeID))
+}
+
+func TestParseIdentitySchemes(t *testing.T) {
+	// GOBL keeps the ISO 6523 code in iso-scheme-id, never OIOUBL's register
+	// name: the same shape a Peppol invoice arrives in.
+	doc := strings.Replace(bareInvoice(t),
+		`<cbc:EndpointID schemeID="DK:CVR">DK10000017</cbc:EndpointID>`,
+		`<cbc:EndpointID schemeID="DK:CVR">DK10000017</cbc:EndpointID>
+      <cac:PartyIdentification>
+        <cbc:ID schemeID="GLN">5790001968502</cbc:ID>
+      </cac:PartyIdentification>
+      <cac:PartyIdentification>
+        <cbc:ID schemeID="DK:SE">DK12345674</cbc:ID>
+      </cac:PartyIdentification>`,
+		1)
+
+	inv, err := convertString(t, doc)
+	require.NoError(t, err)
+	require.NotNil(t, inv.Customer)
+
+	byCode := make(map[cbc.Code]*org.Identity)
+	for _, id := range inv.Customer.Identities {
+		byCode[id.Code] = id
+	}
+	cvr := byCode["10000017"]
+	require.NotNil(t, cvr)
+	assert.Equal(t, org.IdentityScopeLegal, cvr.Scope)
+	assert.Equal(t, cbc.Code("0184"), cvr.Ext.Get(iso.ExtKeySchemeID))
+
+	se := byCode["DK12345674"]
+	require.NotNil(t, se, "0198 carries the DK prefix in the code itself")
+	assert.Equal(t, cbc.Code("0198"), se.Ext.Get(iso.ExtKeySchemeID))
+
+	gln := byCode["5790001968502"]
+	require.NotNil(t, gln)
+	assert.Equal(t, cbc.Code("0088"), gln.Ext.Get(iso.ExtKeySchemeID))
+}
+
+func TestParseZZZIdentificationRoundTrips(t *testing.T) {
+	// ZZZ leaves no scheme in GOBL, so it has to come back as ZZZ: F-LIB183
+	// refuses a PartyIdentification with no schemeID.
+	doc := strings.Replace(bareInvoice(t),
+		`<cbc:EndpointID schemeID="DK:CVR">DK10000017</cbc:EndpointID>`,
+		`<cbc:EndpointID schemeID="DK:CVR">DK10000017</cbc:EndpointID>
+      <cac:PartyIdentification>
+        <cbc:ID schemeID="ZZZ">ABC-1</cbc:ID>
+      </cac:PartyIdentification>`,
+		1)
+	in, err := oioubl.ParseInvoice([]byte(doc))
+	require.NoError(t, err)
+	env, err := in.Convert()
+	require.NoError(t, err)
+
+	out, err := oioubl.ConvertInvoice(env)
+	require.NoError(t, err)
+
+	ids := out.AccountingCustomerParty.Party.PartyIdentification
+	require.Len(t, ids, 1)
+	require.NotNil(t, ids[0].ID.SchemeID)
+	assert.Equal(t, "ZZZ", *ids[0].ID.SchemeID)
+	assert.Equal(t, "ABC-1", ids[0].ID.Value)
 }

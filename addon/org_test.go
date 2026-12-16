@@ -342,6 +342,24 @@ func TestSplitEndpointURI(t *testing.T) {
 	}
 }
 
+// RegisterForICD and ICDForRegister translate between the two spellings of a
+// register, the codes Peppol has replaced included on the way to a name.
+func TestRegisterICDTranslation(t *testing.T) {
+	for icd, want := range map[cbc.Code]cbc.Code{"0184": "DK:CVR", "9902": "DK:CVR", "0088": "GLN"} {
+		name, ok := addon.RegisterForICD(icd)
+		assert.True(t, ok, icd)
+		assert.Equal(t, want, name, icd)
+	}
+	_, ok := addon.RegisterForICD("0002")
+	assert.False(t, ok, "a code naming no OIOUBL register")
+
+	icd, ok := addon.ICDForRegister("DK:CPR")
+	assert.True(t, ok)
+	assert.Equal(t, cbc.Code("9901"), icd)
+	_, ok = addon.ICDForRegister("ZZZ")
+	assert.False(t, ok, "ZZZ names no register")
+}
+
 // A nil party has no endpoint, and a nil entry in the list is skipped rather
 // than dereferenced. Callers outside a Calculate pass can hand in either.
 func TestEndpointNilsAreSkipped(t *testing.T) {

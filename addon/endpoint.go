@@ -134,6 +134,13 @@ func RegisterForICD(icd cbc.Code) (name cbc.Code, ok bool) {
 	return name, ok
 }
 
+// ICDForRegister returns the ISO 6523 code of an OIOUBL register, such as
+// "0184" for "DK:CVR"; ok is false for a name OIOUBL does not list.
+func ICDForRegister(name cbc.Code) (icd cbc.Code, ok bool) {
+	reg, ok := registers[name]
+	return reg.icd, ok
+}
+
 // OIOUBLEndpointURI builds the participant identifier URI of an address in the
 // given OIOUBL register, settling the code on what that register expects, as
 // "iso6523-actorid-upis::0184:12345674". The scheme is GOBL's iso.ActorIDScheme

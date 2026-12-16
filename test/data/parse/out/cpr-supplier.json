@@ -23,14 +23,14 @@
 				"type": "CPR",
 				"code": "1111111118",
 				"ext": {
-					"iso-scheme-id": "DK:CPR"
+					"iso-scheme-id": "9901"
 				}
 			},
 			{
 				"type": "CPR",
 				"code": "1111111118",
 				"ext": {
-					"iso-scheme-id": "DK:CPR"
+					"iso-scheme-id": "9901"
 				}
 			}
 		],
@@ -72,7 +72,7 @@
 				"scope": "legal",
 				"code": "13585628",
 				"ext": {
-					"iso-scheme-id": "DK:CVR"
+					"iso-scheme-id": "0184"
 				}
 			}
 		],
