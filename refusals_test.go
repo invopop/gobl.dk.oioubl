@@ -1,10 +1,13 @@
 package oioubl_test
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
 	oioubl "github.com/invopop/gobl.dk.oioubl"
+	"github.com/invopop/gobl/bill"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -50,4 +53,22 @@ func TestConvertRefusesForeignProfile(t *testing.T) {
 	_, err = in.Convert()
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "customization id")
+}
+
+// TestConvertRefusesRegisterNameInScheme pins the refusal of an OIOUBL register
+// name in iso-scheme-id. The addon's normalizer turns one into its code, but an
+// envelope that already declares the addon is not calculated again, so one
+// stored before that still reaches the converter. Writing it as ZZZ would
+// quietly drop the register.
+func TestConvertRefusesRegisterNameInScheme(t *testing.T) {
+	env := loadTestEnvelope(t, filepath.Join(getConvertPath(), "happy-path_real.json"))
+	inv := env.Extract().(*bill.Invoice)
+	inv.Supplier.Identities[0].Ext = schemeExt("DK:CVR")
+	digest, err := env.Digest()
+	require.NoError(t, err)
+	env.Head.Digest = digest
+
+	_, err = oioubl.ConvertInvoice(env)
+	require.ErrorIs(t, err, oioubl.ErrRegisterNameInScheme)
+	assert.ErrorContains(t, err, `supplier identity "DK16356700" has "DK:CVR", the ISO 6523 code is "0184"`)
 }

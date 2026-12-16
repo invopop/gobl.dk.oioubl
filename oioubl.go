@@ -45,6 +45,10 @@ const (
 
 var ErrUnsupportedDocumentType = fmt.Errorf("unsupported document type")
 
+// ErrRegisterNameInScheme reports an identity that names its register the way
+// OIOUBL spells it, such as "DK:CVR", where GOBL keeps the ISO 6523 code.
+var ErrRegisterNameInScheme = fmt.Errorf("OIOUBL register name in iso-scheme-id")
+
 var Addons = []cbc.Key{addon.V2}
 
 // Convert turns a GOBL envelope into an OIOUBL 2.1 document.
@@ -94,6 +98,9 @@ func buildInvoice(env *gobl.Envelope) (*Invoice, error) {
 		return nil, ErrUnsupportedDocumentType
 	}
 	if err := ensureOIOUBLAddon(env, inv); err != nil {
+		return nil, err
+	}
+	if err := checkIdentitySchemes(inv); err != nil {
 		return nil, err
 	}
 	base, err := ubl.ConvertInvoice(env, ubl.WithContext(ubl.ContextEN16931))

@@ -1,6 +1,7 @@
 package oioubl
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"github.com/invopop/gobl.dk.oioubl/addon"
 	ubl "github.com/invopop/gobl.ubl"
 	"github.com/invopop/gobl/bill"
+	"github.com/invopop/gobl/catalogues/iso"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/org"
 )
@@ -62,6 +64,44 @@ func (ui *Invoice) applyParties(inv *bill.Invoice) {
 	if len(ui.Delivery) > 0 {
 		applyDelivery(ui.Delivery[0], inv.Delivery)
 	}
+}
+
+// checkIdentitySchemes refuses a party identity that names its register the
+// way OIOUBL spells it. The addon's normalizer turns such a name into its code,
+// but an envelope that already declares the addon is not calculated again, and
+// writing the name as ZZZ would drop the register without a word.
+func checkIdentitySchemes(inv *bill.Invoice) error {
+	type rolePlayer struct {
+		role  string
+		party *org.Party
+	}
+	parties := []rolePlayer{{"supplier", inv.Supplier}, {"customer", inv.Customer}}
+	if inv.Payment != nil {
+		parties = append(parties, rolePlayer{"payee", inv.Payment.Payee})
+	}
+	if inv.Ordering != nil {
+		parties = append(parties,
+			rolePlayer{"ordering seller", inv.Ordering.Seller},
+			rolePlayer{"ordering issuer", inv.Ordering.Issuer})
+	}
+	for i, l := range inv.Lines {
+		if l != nil {
+			parties = append(parties, rolePlayer{fmt.Sprintf("line %d seller", i+1), l.Seller})
+		}
+	}
+	for _, rp := range parties {
+		if rp.party == nil {
+			continue
+		}
+		for _, id := range rp.party.Identities {
+			name := id.Ext.Get(iso.ExtKeySchemeID)
+			if icd, ok := addon.ICDForRegister(name); ok {
+				return fmt.Errorf("%w: %s identity %q has %q, the ISO 6523 code is %q",
+					ErrRegisterNameInScheme, rp.role, id.Code, name, icd)
+			}
+		}
+	}
+	return nil
 }
 
 // addPartyDetails copies over the party details the base's NewParty doesn't
