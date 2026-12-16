@@ -66,13 +66,16 @@ func normalizeEndpoints(p *org.Party) {
 }
 
 // normalizeIdentitySchemes puts the ISO 6523 code back in iso-scheme-id where
-// an identity names its register as OIOUBL spells it, such as "DK:CVR".
-// GOBL keeps only the code there; the name belongs to the XML. A CPR number
-// gets its code from its type, as EN 16931 already does for a CVR.
+// an identity names its register as OIOUBL spells it, such as "DK:CVR", and
+// settles the identity's code on what that register expects. GOBL keeps only
+// the code there; the name belongs to the XML. A CPR number gets its code from
+// its type, as EN 16931 already does for a CVR.
 func normalizeIdentitySchemes(p *org.Party) {
 	for _, id := range p.Identities {
-		if icd, ok := ICDForRegister(id.Ext.Get(iso.ExtKeySchemeID)); ok {
+		name := id.Ext.Get(iso.ExtKeySchemeID)
+		if icd, ok := ICDForRegister(name); ok {
 			id.Ext = id.Ext.Set(iso.ExtKeySchemeID, icd)
+			id.Code = normalizeRegisterCode(name, id.Code)
 		}
 		if id.Type == dk.IdentityTypeCPR {
 			id.Ext = id.Ext.SetIfEmpty(iso.ExtKeySchemeID, registers["DK:CPR"].icd)

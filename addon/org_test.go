@@ -377,13 +377,16 @@ func TestEndpointNilsAreSkipped(t *testing.T) {
 // stored is already in the one form.
 func TestNormalizeIdentityScheme(t *testing.T) {
 	tests := []struct {
-		name   string
-		typ    cbc.Code
-		code   cbc.Code
-		scheme cbc.Code
-		want   cbc.Code
+		name     string
+		typ      cbc.Code
+		code     cbc.Code
+		scheme   cbc.Code
+		want     cbc.Code
+		wantCode cbc.Code
 	}{
 		{name: "a register name becomes its code", scheme: "DK:CVR", want: "0184"},
+		{name: "a CVR loses the DK its code leaves out", scheme: "DK:CVR", code: "DK12345674", want: "0184", wantCode: "12345674"},
+		{name: "an SE gains the DK its code holds", scheme: "DK:SE", code: "12345674", want: "0198", wantCode: "DK12345674"},
 		{name: "every register in the table is read", scheme: "GLN", want: "0088"},
 		{name: "a code is left alone", scheme: "0184", want: "0184"},
 		{name: "ZZZ names no register and is left alone", scheme: "ZZZ", want: "ZZZ"},
@@ -405,6 +408,10 @@ func TestNormalizeIdentityScheme(t *testing.T) {
 			inv.Customer.Identities = []*org.Identity{id}
 			require.NoError(t, inv.Calculate())
 			assert.Equal(t, test.want, inv.Customer.Identities[0].Ext.Get(iso.ExtKeySchemeID))
+			if test.wantCode == "" {
+				test.wantCode = code
+			}
+			assert.Equal(t, test.wantCode, inv.Customer.Identities[0].Code)
 		})
 	}
 }

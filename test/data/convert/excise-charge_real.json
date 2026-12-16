@@ -4,7 +4,7 @@
 		"uuid": "019f7e8c-1a07-7406-9802-3701b585b22d",
 		"dig": {
 			"alg": "sha256",
-			"val": "0cd895ea8bb02089056781b58aee79fe38cb372bcf8f1b587212d3044844ce0c"
+			"val": "874be8b7fdbfa9d4a8834b2d9bbec111b1c85500af2ebe87c76f8f7421189392"
 		},
 		"from": "DK:CVR:16356700",
 		"to": "GLN:5798000416604"
@@ -37,7 +37,7 @@
 			"identities": [
 				{
 					"scope": "legal",
-					"code": "DK16356700",
+					"code": "16356700",
 					"ext": {
 						"iso-scheme-id": "0184"
 					}
@@ -97,7 +97,7 @@
 			"identities": [
 				{
 					"scope": "legal",
-					"code": "DK16356709",
+					"code": "16356709",
 					"ext": {
 						"iso-scheme-id": "0184"
 					}

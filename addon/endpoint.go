@@ -157,7 +157,7 @@ func OIOUBLEndpointURI(name, code cbc.Code) cbc.URI {
 	if !ok {
 		return ""
 	}
-	if code = normalizeEndpointCode(name, code); code == cbc.CodeEmpty {
+	if code = normalizeRegisterCode(name, code); code == cbc.CodeEmpty {
 		return ""
 	}
 	// Peppol's own "<scheme>::<register>:<code>" serialisation: the doubled
@@ -206,10 +206,10 @@ func splitRegisterEndpoint(addr string) (name, code cbc.Code, ok bool) {
 	return name, cbc.Code(addr[i+1:]), true
 }
 
-// normalizeEndpointCode settles a code on what its register expects. OIOUBL
+// normalizeRegisterCode settles a code on what its register expects. OIOUBL
 // writes "DK" on both Danish numbers in the XML, but the two identifiers
 // differ: 0184 is the bare CVR, 0198 carries the prefix.
-func normalizeEndpointCode(name, code cbc.Code) cbc.Code {
+func normalizeRegisterCode(name, code cbc.Code) cbc.Code {
 	switch registers[name].prefix {
 	case prefixNone:
 		return code

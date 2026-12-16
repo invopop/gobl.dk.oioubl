@@ -70,5 +70,5 @@ func TestConvertRefusesRegisterNameInScheme(t *testing.T) {
 
 	_, err = oioubl.ConvertInvoice(env)
 	require.ErrorIs(t, err, oioubl.ErrRegisterNameInScheme)
-	assert.ErrorContains(t, err, `supplier identity "DK16356700" has "DK:CVR", the ISO 6523 code is "0184"`)
+	assert.ErrorContains(t, err, `supplier identity "16356700" has "DK:CVR", the ISO 6523 code is "0184"`)
 }
