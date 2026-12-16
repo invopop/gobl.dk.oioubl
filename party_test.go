@@ -3,6 +3,7 @@ package oioubl_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/invopop/gobl"
@@ -13,6 +14,7 @@ import (
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/dsig"
 	"github.com/invopop/gobl/org"
+	"github.com/invopop/gobl/pay"
 	"github.com/invopop/gobl/tax"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -100,6 +102,16 @@ func TestConvertPartyIdentificationScheme(t *testing.T) {
 			id:         &org.Identity{Type: "dk:cvr", Code: "88146328"},
 			wantScheme: "DK:CVR", wantCode: "DK88146328",
 		},
+		{
+			name:       "a type OIOUBL does not list falls back to ZZZ",
+			id:         &org.Identity{Type: "CRN", Code: "01234567"},
+			wantScheme: "ZZZ", wantCode: "01234567",
+		},
+		{
+			name:       "a type naming a register OIOUBL does not accept here falls back to ZZZ",
+			id:         &org.Identity{Type: "DK:VANS", Code: "12345678"},
+			wantScheme: "ZZZ", wantCode: "12345678",
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -121,6 +133,27 @@ func TestConvertPartyIdentificationScheme(t *testing.T) {
 			assert.Equal(t, test.wantCode, ids[0].ID.Value)
 		})
 	}
+}
+
+// The base writes a direct debit's creditor ID (BT-90) as a PartyIdentification
+// in the SEPA scheme, which F-LIB183 lists although no register is named by it.
+func TestConvertDirectDebitCreditorKeepsSEPA(t *testing.T) {
+	env := loadTestEnvelope(t, filepath.Join(getConvertPath(), "happy-path_real.json"))
+	inv := env.Extract().(*bill.Invoice)
+	inv.Payment.Instructions = &pay.Instructions{
+		Key:         pay.MeansKeyDirectDebit,
+		DirectDebit: &pay.DirectDebit{Ref: "MANDATE-1", Creditor: "DK98ZZZ12345678", Account: "DK5000400440116243"},
+	}
+	require.NoError(t, env.Calculate())
+
+	doc, err := oioubl.ConvertInvoice(env)
+	require.NoError(t, err)
+
+	ids := doc.AccountingSupplierParty.Party.PartyIdentification
+	i := slices.IndexFunc(ids, func(id ubl.Identification) bool { return id.ID.Value == "DK98ZZZ12345678" })
+	require.NotEqual(t, -1, i, "the creditor ID is missing")
+	require.NotNil(t, ids[i].ID.SchemeID)
+	assert.Equal(t, "SEPA", *ids[i].ID.SchemeID)
 }
 
 // An envelope stored before register names became codes may still name one in

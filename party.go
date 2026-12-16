@@ -250,30 +250,42 @@ func fixTaxRepParty(p *ubl.Party, duties map[string]exciseDuty) {
 	fixParty(p, duties)
 }
 
-// applyPartyIdentifications names the register of each PartyIdentification
-// and DK-prefixes CVR and SE values (F-LIB184). An ISO 6523 code becomes its
-// register's name, or ZZZ where F-LIB183 has none for it: that list holds every
-// register an endpoint may name except DK:VANS. No scheme at all is ZZZ too,
-// since F-LIB183 requires one. A scheme that is not a code is written as given,
-// in OIOUBL's spelling if it names a register.
+// partyIDOnlySchemes are the schemes F-LIB183 lists for a PartyIdentification
+// that name no register, the SEPA one the base writes for a creditor ID among
+// them.
+var partyIDOnlySchemes = []string{"DK:TELEFON", "IS:VSKNR", "NO:EFO", "NO:NOBB", "NO:NODI", "SEPA"}
+
+// applyPartyIdentifications names the scheme of each PartyIdentification as
+// F-LIB183 lists it, from an ISO 6523 code or a name in any case, or ZZZ where
+// it lists none, and DK-prefixes CVR and SE values (F-LIB184).
 func applyPartyIdentifications(p *ubl.Party) {
 	for i := range p.PartyIdentification {
 		id := p.PartyIdentification[i].ID
-		if id.SchemeID == nil {
-			id.SchemeID = ptr(schemeZZZ)
-		} else if icdPattern.MatchString(*id.SchemeID) {
-			name := registerName(*id.SchemeID)
-			if name == "" || name == schemeDKVANS {
-				name = schemeZZZ
-			}
-			id.SchemeID = ptr(name)
-		} else {
-			id.SchemeID = ptr(listedRegister(*id.SchemeID))
-		}
+		id.SchemeID = ptr(partyIDScheme(id.SchemeID))
 		if s := *id.SchemeID; s == schemeDKCVR || s == schemeDKSE {
 			id.Value = dkPrefixed(id.Value)
 		}
 	}
+}
+
+// partyIDScheme spells a PartyIdentification scheme as F-LIB183 lists it: every
+// register an endpoint may name except DK:VANS, the schemes that name none, and
+// ZZZ for anything else, a missing scheme included.
+func partyIDScheme(scheme *string) string {
+	if scheme == nil {
+		return schemeZZZ
+	}
+	name := strings.ToUpper(*scheme)
+	if icdPattern.MatchString(name) {
+		name = registerName(name)
+	}
+	if _, ok := addon.ICDForRegister(cbc.Code(name)); ok && name != schemeDKVANS {
+		return name
+	}
+	if slices.Contains(partyIDOnlySchemes, name) {
+		return name
+	}
+	return schemeZZZ
 }
 
 // partyIsDanish decides DK:SE/DK:CVR vs the ZZZ "other" scheme. The postal

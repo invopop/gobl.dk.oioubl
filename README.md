@@ -57,7 +57,8 @@ Both target the OIOUBL 2.1 profile, schematron v1.17.2.
   ISO 6523 code in `iso-scheme-id` (`0184` for a CVR, as Peppol expects), and
   the OIOUBL name only exists in the XML. The converter writes the name each
   position accepts: `DK:CVR` (prefixed) or `DK:CPR` on the legal entity, any
-  register but `DK:VANS` on a `PartyIdentification`, and `ZZZ` for the rest. A
+  register but `DK:VANS` or another scheme F-LIB183 lists, such as `SEPA`, on a
+  `PartyIdentification`, and `ZZZ` for the rest, an unlisted type included. A
   tax registration's scheme is not translated: `PartyTaxScheme` names `DK:SE` on
   a Danish party and `ZZZ` on any other. A name sent in `iso-scheme-id`, such as
   `DK:CVR`, is read in any case and normalized to its code when the envelope is
