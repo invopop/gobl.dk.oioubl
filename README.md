@@ -53,6 +53,15 @@ Both target the OIOUBL 2.1 profile, schematron v1.17.2.
   whatever register it names; otherwise an inbox naming an OIOUBL register
   becomes the endpoint; otherwise a Danish tax identity derives the CVR one.
   Endpoints on other networks, such as `mailto:`, are kept alongside.
+- **Identities** — a party identity names its register the same way, by its
+  ISO 6523 code in `iso-scheme-id` (`0184` for a CVR, as Peppol expects), and
+  the OIOUBL name only exists in the XML. The converter writes the name each
+  position accepts: `DK:CVR` (prefixed) or `DK:CPR` on the legal entity, any
+  register but `DK:VANS` on a `PartyIdentification`, and `ZZZ` for the rest. A
+  name sent in `iso-scheme-id`, such as `DK:CVR`, is normalized to its code when
+  the envelope is calculated; one still there at conversion is refused. The
+  parser reads the names back as codes; `ZZZ` has none, so it leaves the
+  identity without a scheme.
 - **Invoice / credit note** — the document type must be an OIOUBL-supported code
   (325/380/393, or 381 for a credit note), the customer must resolve to an
   endpoint for NemHandel to route to, every line needs a VAT category and a
