@@ -33,15 +33,14 @@ var icdPattern = regexp.MustCompile(`^\d{4}$`)
 // what the base left out, then fix what it did build.
 func (ui *Invoice) applyParties(inv *bill.Invoice) {
 	duties := dutiesByCode(inv)
-	// With an ordering seller the base already swapped these two around.
-	supplier, taxRep := inv.Supplier, (*org.Party)(nil)
-	if inv.Ordering != nil && inv.Ordering.Seller != nil {
-		supplier, taxRep = inv.Ordering.Seller, inv.Supplier
-	}
-	addPartyDetails(ui.AccountingSupplierParty.Party, supplier)
+	addPartyDetails(ui.AccountingSupplierParty.Party, inv.Supplier)
 	addPartyDetails(ui.AccountingCustomerParty.Party, inv.Customer)
 	addContactEmailID(ui.AccountingCustomerParty.Party, inv.Customer)
-	addPartyDetails(ui.TaxRepresentativeParty, taxRep)
+	if inv.Ordering != nil {
+		// The base writes the ordering seller, the party liable for the tax
+		// when the supplier is not, as the tax representative.
+		addPartyDetails(ui.TaxRepresentativeParty, inv.Ordering.Seller)
+	}
 	if inv.Payment != nil {
 		addPayeeDetails(ui.PayeeParty, inv.Payment.Payee)
 	}

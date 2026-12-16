@@ -156,3 +156,34 @@ func TestConvertOtherPartiesNameTheirRegisters(t *testing.T) {
 		})
 	}
 }
+
+// The ordering seller is the party liable for the tax when the supplier is
+// not, which the base writes as the tax representative. The supplier keeps its
+// own endpoint and address, and the tax representative gets the seller's.
+func TestConvertOrderingSellerIsTaxRepresentative(t *testing.T) {
+	env := envelopeWithCustomerEndpoint(t, "iso6523-actorid-upis::0184:88146328")
+	inv := env.Extract().(*bill.Invoice)
+	inv.Supplier.Endpoints = []*org.Endpoint{{URI: "iso6523-actorid-upis::0088:5790000436101"}}
+	inv.Ordering = &bill.Ordering{Seller: &org.Party{
+		Name:      "Momsrepræsentant ApS",
+		TaxID:     &tax.Identity{Country: "DK", Code: "88146328"},
+		Endpoints: []*org.Endpoint{{URI: "iso6523-actorid-upis::0088:5798009883735"}},
+		Addresses: []*org.Address{{Street: "Vestergade", Locality: "Odense", Code: "5000", Country: "DK"}},
+	}}
+	require.NoError(t, env.Calculate())
+
+	doc, err := oioubl.ConvertInvoice(env)
+	require.NoError(t, err)
+
+	supplier := doc.AccountingSupplierParty.Party
+	assert.Equal(t, "Eksempel A/S", supplier.PartyName.Name)
+	require.NotNil(t, supplier.EndpointID)
+	assert.Equal(t, "5790000436101", supplier.EndpointID.Value)
+	assert.Equal(t, "Hovedgaden", *supplier.PostalAddress.StreetName)
+
+	rep := doc.TaxRepresentativeParty
+	require.NotNil(t, rep)
+	assert.Equal(t, "Momsrepræsentant ApS", rep.PartyName.Name)
+	assert.Nil(t, rep.EndpointID)
+	assert.Equal(t, "Vestergade", *rep.PostalAddress.StreetName)
+}
