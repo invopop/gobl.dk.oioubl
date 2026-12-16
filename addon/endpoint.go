@@ -135,10 +135,17 @@ func RegisterForICD(icd cbc.Code) (name cbc.Code, ok bool) {
 }
 
 // ICDForRegister returns the ISO 6523 code of an OIOUBL register, such as
-// "0184" for "DK:CVR"; ok is false for a name OIOUBL does not list.
+// "0184" for "DK:CVR", reading the name in any case; ok is false for a name
+// OIOUBL does not list.
 func ICDForRegister(name cbc.Code) (icd cbc.Code, ok bool) {
-	reg, ok := registers[name]
+	reg, ok := registerNamed(name)
 	return reg.icd, ok
+}
+
+// registerNamed finds a register by its OIOUBL name, in any case.
+func registerNamed(name cbc.Code) (reg register, ok bool) {
+	reg, ok = registers[cbc.Code(strings.ToUpper(name.String()))]
+	return reg, ok
 }
 
 // OIOUBLEndpointURI builds the participant identifier URI of an address in the
@@ -152,8 +159,7 @@ func ICDForRegister(name cbc.Code) (icd cbc.Code, ok bool) {
 // The URI is empty when the register is not one OIOUBL names, or when nothing
 // addressable is left, such as a code that was only the "DK" prefix.
 func OIOUBLEndpointURI(name, code cbc.Code) cbc.URI {
-	name = cbc.Code(strings.ToUpper(name.String()))
-	reg, ok := registers[name]
+	reg, ok := registerNamed(name)
 	if !ok {
 		return ""
 	}
@@ -210,7 +216,8 @@ func splitRegisterEndpoint(addr string) (name, code cbc.Code, ok bool) {
 // writes "DK" on both Danish numbers in the XML, but the two identifiers
 // differ: 0184 is the bare CVR, 0198 carries the prefix.
 func normalizeRegisterCode(name, code cbc.Code) cbc.Code {
-	switch registers[name].prefix {
+	reg, _ := registerNamed(name)
+	switch reg.prefix {
 	case prefixNone:
 		return code
 	case prefixWire:

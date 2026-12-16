@@ -91,6 +91,11 @@ func TestConvertPartyIdentificationScheme(t *testing.T) {
 			id:         &org.Identity{Type: "DK:TELEFON", Code: "33445566"},
 			wantScheme: "DK:TELEFON", wantCode: "33445566",
 		},
+		{
+			name:       "a type naming a register in lower case is spelled as OIOUBL lists it",
+			id:         &org.Identity{Type: "dk:cvr", Code: "88146328"},
+			wantScheme: "DK:CVR", wantCode: "DK88146328",
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

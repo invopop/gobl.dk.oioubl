@@ -388,6 +388,7 @@ func TestNormalizeIdentityScheme(t *testing.T) {
 		{name: "a CVR loses the DK its code leaves out", scheme: "DK:CVR", code: "DK12345674", want: "0184", wantCode: "12345674"},
 		{name: "an SE gains the DK its code holds", scheme: "DK:SE", code: "12345674", want: "0198", wantCode: "DK12345674"},
 		{name: "every register in the table is read", scheme: "GLN", want: "0088"},
+		{name: "a name is read in any case", scheme: "dk:cvr", code: "DK12345674", want: "0184", wantCode: "12345674"},
 		{name: "a code is left alone", scheme: "0184", want: "0184"},
 		{name: "ZZZ names no register and is left alone", scheme: "ZZZ", want: "ZZZ"},
 		{name: "a name OIOUBL does not list is left alone", scheme: "XX:ABC", want: "XX:ABC"},

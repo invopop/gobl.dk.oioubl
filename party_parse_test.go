@@ -157,6 +157,45 @@ func TestParseIdentitySchemes(t *testing.T) {
 	assert.Equal(t, cbc.Code("0088"), gln.Ext.Get(iso.ExtKeySchemeID))
 }
 
+func TestParseRegisterNamesInAnyCase(t *testing.T) {
+	const (
+		endpoint = `<cbc:EndpointID schemeID="DK:CVR">DK10000017</cbc:EndpointID>`
+		company  = `<cbc:CompanyID schemeID="DK:CVR">DK10000017</cbc:CompanyID>`
+	)
+	tests := []struct {
+		name              string
+		endpoint, company string
+		want              *org.Identity
+	}{
+		{
+			name:     "a company ID",
+			endpoint: endpoint,
+			company:  `<cbc:CompanyID schemeID="dk:cvr">DK10000017</cbc:CompanyID>`,
+			want:     &org.Identity{Scope: org.IdentityScopeLegal, Code: "10000017", Ext: schemeExt("0184")},
+		},
+		{
+			name:     "the endpoint that names a ZZZ company ID",
+			endpoint: `<cbc:EndpointID schemeID="dk:cvr">DK10000017</cbc:EndpointID>`,
+			company:  `<cbc:CompanyID schemeID="zzz">10000017</cbc:CompanyID>`,
+			want:     &org.Identity{Scope: org.IdentityScopeLegal, Code: "10000017", Ext: schemeExt("0184")},
+		},
+		{
+			name:     "a CPR that is the only company number",
+			endpoint: endpoint + `<cac:PartyIdentification><cbc:ID schemeID="dk:cpr">1111111118</cbc:ID></cac:PartyIdentification>`,
+			want:     &org.Identity{Scope: org.IdentityScopeLegal, Type: "CPR", Code: "1111111118", Ext: schemeExt("9901")},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			inv, err := convertString(t, strings.NewReplacer(endpoint, test.endpoint, company, test.company).Replace(bareInvoice(t)))
+			require.NoError(t, err)
+			require.NotNil(t, inv.Customer)
+			require.Len(t, inv.Customer.Identities, 1)
+			assert.Equal(t, test.want, inv.Customer.Identities[0])
+		})
+	}
+}
+
 func TestParseZZZIdentificationRoundTrips(t *testing.T) {
 	// ZZZ leaves no scheme in GOBL, so it has to come back as ZZZ: F-LIB183
 	// refuses a PartyIdentification with no schemeID.

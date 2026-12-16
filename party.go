@@ -207,6 +207,16 @@ func applyCompanyID(id *ubl.IDType, danish bool, danishScheme string, alsoAllowe
 	}
 }
 
+// listedRegister spells a register name as OIOUBL lists it, in whatever case it
+// was given. A name OIOUBL does not list is returned unchanged.
+func listedRegister(name string) string {
+	upper := strings.ToUpper(name)
+	if _, ok := addon.ICDForRegister(cbc.Code(upper)); ok || upper == schemeZZZ {
+		return upper
+	}
+	return name
+}
+
 // registerName names the OIOUBL register of an ISO 6523 code, or returns ""
 // when the code names none.
 func registerName(icd string) string {
@@ -265,9 +275,8 @@ func fixTaxRepParty(p *ubl.Party, duties map[string]exciseDuty) {
 // and DK-prefixes CVR and SE values (F-LIB184). An ISO 6523 code becomes its
 // register's name, or ZZZ where F-LIB183 has none for it: that list holds every
 // register an endpoint may name except DK:VANS. No scheme at all is ZZZ too,
-// since F-LIB183 requires one. A scheme that is no code came from the
-// identity's type, which the base writes when the identity carries no
-// extensions, and is left as the sender gave it.
+// since F-LIB183 requires one. A scheme that is not a code is written as given,
+// in OIOUBL's spelling if it names a register.
 func applyPartyIdentifications(p *ubl.Party) {
 	for i := range p.PartyIdentification {
 		id := p.PartyIdentification[i].ID
@@ -279,6 +288,8 @@ func applyPartyIdentifications(p *ubl.Party) {
 				name = schemeZZZ
 			}
 			id.SchemeID = ptr(name)
+		} else {
+			id.SchemeID = ptr(listedRegister(*id.SchemeID))
 		}
 		if s := *id.SchemeID; s == schemeDKCVR || s == schemeDKSE {
 			id.Value = dkPrefixed(id.Value)

@@ -25,26 +25,31 @@ func stripParty(p *ubl.Party) {
 		return
 	}
 	stripBlankContact(p.Contact)
-	if p.EndpointID != nil {
-		p.EndpointID.Value = dkUnprefixed(&p.EndpointID.SchemeID, p.EndpointID.Value)
+	if ep := p.EndpointID; ep != nil {
+		ep.SchemeID = listedRegister(ep.SchemeID)
+		ep.Value = dkUnprefixed(ep.SchemeID, ep.Value)
 	}
 	for i := range p.PartyIdentification {
-		id := p.PartyIdentification[i].ID
-		if id == nil {
-			continue
-		}
-		id.Value = dkUnprefixed(id.SchemeID, id.Value)
+		stripRegister(p.PartyIdentification[i].ID)
 	}
 	for i := range p.PartyTaxScheme {
 		pts := &p.PartyTaxScheme[i]
-		if pts.CompanyID != nil {
-			pts.CompanyID.Value = dkUnprefixed(pts.CompanyID.SchemeID, pts.CompanyID.Value)
-		}
+		stripRegister(pts.CompanyID)
 		stripTaxScheme(pts.TaxScheme)
 	}
-	if le := p.PartyLegalEntity; le != nil && le.CompanyID != nil {
-		le.CompanyID.Value = dkUnprefixed(le.CompanyID.SchemeID, le.CompanyID.Value)
+	if p.PartyLegalEntity != nil {
+		stripRegister(p.PartyLegalEntity.CompanyID)
 	}
+}
+
+// stripRegister spells an ID's register as OIOUBL lists it and takes the
+// wire-only DK prefix off its value.
+func stripRegister(id *ubl.IDType) {
+	if id == nil || id.SchemeID == nil {
+		return
+	}
+	id.SchemeID = ptr(listedRegister(*id.SchemeID))
+	id.Value = dkUnprefixed(*id.SchemeID, id.Value)
 }
 
 // stripBlankContact drops contact fields that hold only whitespace. OIOUBL
@@ -166,11 +171,8 @@ func hasLegalIdentity(p *org.Party) bool {
 
 // dkUnprefixed strips the wire-only "DK" prefix from a Danish company number,
 // leaving every other scheme alone.
-func dkUnprefixed(schemeID *string, value string) string {
-	if schemeID == nil {
-		return value
-	}
-	switch *schemeID {
+func dkUnprefixed(schemeID, value string) string {
+	switch schemeID {
 	case schemeDKCVR, schemeDKSE:
 		return strings.TrimPrefix(value, "DK")
 	}
