@@ -378,6 +378,8 @@ func TestEndpointNilsAreSkipped(t *testing.T) {
 func TestNormalizeIdentityScheme(t *testing.T) {
 	tests := []struct {
 		name   string
+		typ    cbc.Code
+		code   cbc.Code
 		scheme cbc.Code
 		want   cbc.Code
 	}{
@@ -386,15 +388,21 @@ func TestNormalizeIdentityScheme(t *testing.T) {
 		{name: "a code is left alone", scheme: "0184", want: "0184"},
 		{name: "ZZZ names no register and is left alone", scheme: "ZZZ", want: "ZZZ"},
 		{name: "a name OIOUBL does not list is left alone", scheme: "XX:ABC", want: "XX:ABC"},
+		{name: "a CPR type gets its code", typ: "CPR", code: "1111111118", want: "9901"},
+		{name: "a CPR type keeps a code it already has", typ: "CPR", code: "1111111118", scheme: "9901", want: "9901"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			code := test.code
+			if code == "" {
+				code = "10000017"
+			}
+			id := &org.Identity{Scope: org.IdentityScopeLegal, Type: test.typ, Code: code}
+			if test.scheme != "" {
+				id.Ext = tax.ExtensionsOf(cbc.CodeMap{iso.ExtKeySchemeID: test.scheme})
+			}
 			inv := testInvoiceStandard(t)
-			inv.Customer.Identities = []*org.Identity{{
-				Scope: org.IdentityScopeLegal,
-				Code:  "10000017",
-				Ext:   tax.ExtensionsOf(cbc.CodeMap{iso.ExtKeySchemeID: test.scheme}),
-			}}
+			inv.Customer.Identities = []*org.Identity{id}
 			require.NoError(t, inv.Calculate())
 			assert.Equal(t, test.want, inv.Customer.Identities[0].Ext.Get(iso.ExtKeySchemeID))
 		})
