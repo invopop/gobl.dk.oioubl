@@ -67,9 +67,17 @@ var Addons = []cbc.Key{addon.V2}
 func Convert(env *gobl.Envelope) (any, error) {
 	switch env.Extract().(type) {
 	case *bill.Invoice:
-		return buildInvoice(env)
+		out, err := buildInvoice(env)
+		if err != nil {
+			return nil, err
+		}
+		return out, nil
 	case *bill.Status:
-		return buildStatus(env)
+		out, err := buildStatus(env)
+		if err != nil {
+			return nil, err
+		}
+		return out, nil
 	default:
 		return nil, ErrUnsupportedDocumentType
 	}
