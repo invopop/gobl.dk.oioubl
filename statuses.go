@@ -36,6 +36,10 @@ func buildStatus(env *gobl.Envelope) (*ApplicationResponse, error) {
 	if err := ensureStatusOIOUBLAddon(env, st); err != nil {
 		return nil, err
 	}
+	env, st, err := withStatusRegisterCodes(env)
+	if err != nil {
+		return nil, err
+	}
 	base, err := ubl.Convert(env, ubl.WithContext(ubl.ContextEN16931))
 	if err != nil {
 		return nil, err
@@ -72,6 +76,21 @@ func ensureStatusOIOUBLAddon(env *gobl.Envelope, st *bill.Status) error {
 		}
 	}
 	return env.Validate()
+}
+
+// withStatusRegisterCodes is withRegisterCodes for a status document.
+func withStatusRegisterCodes(env *gobl.Envelope) (*gobl.Envelope, *bill.Status, error) {
+	doc, err := env.Document.Clone()
+	if err != nil {
+		return nil, nil, err
+	}
+	st := doc.Instance().(*bill.Status)
+	for _, p := range []*org.Party{st.Supplier, st.Customer} {
+		if p != nil {
+			addon.NormalizeIdentitySchemes(p)
+		}
+	}
+	return &gobl.Envelope{Head: env.Head, Document: doc}, st, nil
 }
 
 // applyOIOUBL reworks the plain EN16931 response into OIOUBL 2.1, filling what
@@ -150,7 +169,7 @@ func responseDocumentType(doc *org.DocumentRef) string {
 }
 
 // applyResponseParty adds the details the base leaves out and corrects the
-// party for OIOUBL, exactly as the invoice parties are.
+// party for OIOUBL.
 func applyResponseParty(p *ubl.Party, party *org.Party) {
 	if p == nil || party == nil {
 		return

@@ -320,6 +320,32 @@ func TestStatusRoundTripGLNIdentity(t *testing.T) {
 	assert.Equal(t, cbc.Code("5798009883735"), id.Code)
 }
 
+// A response stored before register names became codes may still name one in
+// iso-scheme-id. It is signed, so it is never calculated again; it converts as
+// if the normalizer had run, and the caller's envelope is left as it was.
+func TestConvertStoredStatusRegisterName(t *testing.T) {
+	env, err := gobl.Envelop(testStatus())
+	require.NoError(t, err)
+	st := env.Extract().(*bill.Status)
+	require.Len(t, st.Customer.Identities, 1)
+	legal := st.Customer.Identities[0]
+	require.Equal(t, org.IdentityScopeLegal, legal.Scope)
+	legal.Ext = schemeExt("DK:CVR")
+	signAsStored(t, env)
+
+	ar, err := oioubl.ConvertApplicationResponse(env)
+	require.NoError(t, err)
+
+	require.NotNil(t, ar.SenderParty.PartyLegalEntity)
+	id := ar.SenderParty.PartyLegalEntity.CompanyID
+	require.NotNil(t, id)
+	require.NotNil(t, id.SchemeID)
+	assert.Equal(t, "DK:CVR", *id.SchemeID)
+	assert.Equal(t, "DK88146328", id.Value)
+	assert.Equal(t, cbc.Code("DK:CVR"), legal.Ext.Get(iso.ExtKeySchemeID))
+	assert.NoError(t, env.Validate(), "the digest no longer matches: the document was changed")
+}
+
 // TestConvertStatusCodes pins the wire code and profile each status key
 // produces, and that the extension overrides the key.
 func TestConvertStatusCodes(t *testing.T) {
