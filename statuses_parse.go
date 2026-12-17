@@ -11,6 +11,7 @@ import (
 	ubl "github.com/invopop/gobl.ubl"
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/cbc"
+	"github.com/invopop/gobl/org"
 	"github.com/invopop/gobl/uuid"
 )
 
@@ -91,10 +92,17 @@ func (ar *ApplicationResponse) addGOBLDetails(st *bill.Status) error {
 	// The sender is the customer, the receiver the supplier.
 	addPartyContact(st.Customer, ar.SenderParty)
 	addPartyContact(st.Supplier, ar.ReceiverParty)
+	// These read OIOUBL's register names, ZZZ included, so they run before it is
+	// dropped and the rest become codes.
 	recoverIdentityScheme(st.Customer, ar.SenderParty)
 	recoverIdentityScheme(st.Supplier, ar.ReceiverParty)
 	markLegalIdentity(st.Customer)
 	markLegalIdentity(st.Supplier)
+	for _, p := range []*org.Party{st.Customer, st.Supplier} {
+		if p != nil {
+			dropZZZSchemes(p)
+		}
+	}
 
 	for i, line := range st.Lines {
 		if i >= len(ar.DocumentResponse) {

@@ -394,8 +394,69 @@ func TestParseApplicationResponse(t *testing.T) {
 	}
 }
 
-// TestParseResponseCodes pins how each of OIOUBL's six response codes lands on
-// GOBL's four status keys, with the wire code kept in the extension.
+// TestParseApplicationResponseZZZ pins that a ZZZ register, OIOUBL's "none of
+// the listed ones", leaves the parsed identity without a scheme, as an
+// invoice's does.
+func TestParseApplicationResponseZZZ(t *testing.T) {
+	fixture, err := os.ReadFile(filepath.Join(getParsePath(), "responses", "application-response.xml"))
+	require.NoError(t, err)
+
+	tests := []struct {
+		name     string
+		wire     string
+		zzz      string
+		party    func(*bill.Status) *org.Party
+		wantCode cbc.Code
+	}{
+		{
+			name:     "sender party identification",
+			wire:     `<cbc:ID schemeAgencyID="9" schemeID="GLN">5798009811578</cbc:ID>`,
+			zzz:      `<cbc:ID schemeID="ZZZ">KUNDE-42</cbc:ID>`,
+			party:    func(st *bill.Status) *org.Party { return st.Customer },
+			wantCode: "KUNDE-42",
+		},
+		{
+			name:     "receiver party identification",
+			wire:     `<cbc:ID schemeID="GLN">5798009814203</cbc:ID>`,
+			zzz:      `<cbc:ID schemeID="ZZZ">LEV-7</cbc:ID>`,
+			party:    func(st *bill.Status) *org.Party { return st.Supplier },
+			wantCode: "LEV-7",
+		},
+		{
+			// 12345 is not the sender's GLN endpoint, so no register is recovered.
+			name:     "sender legal entity",
+			wire:     `<cbc:CompanyID schemeID="DK:CVR">DK16356697</cbc:CompanyID>`,
+			zzz:      `<cbc:CompanyID schemeID="ZZZ">12345</cbc:CompanyID>`,
+			party:    func(st *bill.Status) *org.Party { return st.Customer },
+			wantCode: "12345",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Contains(t, string(fixture), tt.wire)
+			data := strings.Replace(string(fixture), tt.wire, tt.zzz, 1)
+			ar, err := oioubl.ParseApplicationResponse([]byte(data))
+			require.NoError(t, err)
+			env, err := ar.Convert()
+			require.NoError(t, err)
+			st, ok := env.Extract().(*bill.Status)
+			require.True(t, ok)
+
+			var found *org.Identity
+			for _, id := range tt.party(st).Identities {
+				if id.Code == tt.wantCode {
+					found = id
+				}
+			}
+			require.NotNil(t, found, "identity %s not parsed", tt.wantCode)
+			assert.Empty(t, found.Ext.Get(iso.ExtKeySchemeID), "ZZZ names no register to keep")
+		})
+	}
+}
+
+// TestParseResponseCodes pins how each of the five response codes OIOUBL
+// accepts lands on GOBL's three status keys, with the wire code kept in the
+// extension.
 func TestParseResponseCodes(t *testing.T) {
 	fixture, err := os.ReadFile(filepath.Join(getParsePath(), "responses", "application-response.xml"))
 	require.NoError(t, err)
