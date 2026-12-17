@@ -20,9 +20,9 @@ customer:
     - scope: "legal"
       code: "5798009883735"
       ext:
-        iso-scheme-id: "GLN"
+        iso-scheme-id: "0088"
   endpoints:
-    - uri: "nemhandel:gln:5798009883735"
+    - uri: "iso6523-actorid-upis::0088:5798009883735"
 lines:
   - key: "rejected"
     description: "Dokumentet kunne ikke læses"

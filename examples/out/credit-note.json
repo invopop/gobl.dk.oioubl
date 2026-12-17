@@ -4,10 +4,10 @@
 		"uuid": "8a51fd30-2a27-11ee-be56-0242ac120002",
 		"dig": {
 			"alg": "sha256",
-			"val": "4cc8a5c468c97de6405614dc3531e03247632374bb9e2e198399dd058dd7930b"
+			"val": "02074fdf9db7361b89983e8413c52358939cc76a137b7639e72ce30fd0619db4"
 		},
-		"from": "nemhandel:dk:cvr:16356700",
-		"to": "nemhandel:gln:5798009811530"
+		"from": "iso6523-actorid-upis::0184:16356700",
+		"to": "iso6523-actorid-upis::0088:5798009811530"
 	},
 	"doc": {
 		"$schema": "https://gobl.org/draft-0/bill/invoice",
@@ -61,7 +61,7 @@
 			],
 			"endpoints": [
 				{
-					"uri": "nemhandel:dk:cvr:16356700"
+					"uri": "iso6523-actorid-upis::0184:16356700"
 				}
 			],
 			"addresses": [
@@ -91,7 +91,7 @@
 					"scope": "legal",
 					"code": "5798009811530",
 					"ext": {
-						"iso-scheme-id": "GLN"
+						"iso-scheme-id": "0088"
 					}
 				}
 			],
@@ -109,7 +109,7 @@
 			],
 			"endpoints": [
 				{
-					"uri": "nemhandel:gln:5798009811530"
+					"uri": "iso6523-actorid-upis::0088:5798009811530"
 				}
 			],
 			"addresses": [

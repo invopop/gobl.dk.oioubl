@@ -150,6 +150,7 @@ func TestConvertUnsupportedVATKey(t *testing.T) {
 		return &org.Party{
 			Name:      name,
 			TaxID:     &tax.Identity{Country: "DK", Code: cbc.Code(code)},
+			Emails:    []*org.Email{{Address: "faktura@example.dk"}},
 			Addresses: []*org.Address{{Street: "Hovedgaden", Locality: "København", Code: "1000", Country: "DK"}},
 		}
 	}
@@ -187,9 +188,9 @@ func TestConvertUnsupportedVATKey(t *testing.T) {
 
 // TestConvertEndpointSelection pins that the emitted EndpointID is the one
 // from OIOUBL's register list (F-LIB179), not whichever endpoint happens to
-// come first: the en16931 addon gives parties a Peppol endpoint that OIOUBL
-// cannot use. The bare "GLN:…" spelling here and in the fixtures keeps the
-// legacy form covered.
+// come first: a party may also be reachable somewhere OIOUBL cannot route to.
+// The bare "GLN:…" spelling here and in the fixtures keeps the legacy form
+// covered.
 func TestConvertEndpointSelection(t *testing.T) {
 	inv := &bill.Invoice{
 		Regime:    tax.WithRegime("DK"),
@@ -208,9 +209,10 @@ func TestConvertEndpointSelection(t *testing.T) {
 			Name:  "Kunde ApS",
 			TaxID: &tax.Identity{Country: "DK", Code: "88146328"},
 			Endpoints: []*org.Endpoint{
-				{URI: "iso6523-actorid-upis::0184:88146328"},
+				{URI: "mailto:faktura@kunde.dk"},
 				{URI: "GLN:5798009883735"},
 			},
+			Emails:    []*org.Email{{Address: "faktura@kunde.dk"}},
 			Addresses: []*org.Address{{Street: "Fredericiavej", Locality: "Helsingør", Code: "3000", Country: "DK"}},
 		},
 		Lines: []*bill.Line{{
@@ -230,25 +232,30 @@ func TestConvertEndpointSelection(t *testing.T) {
 	assert.Equal(t, "5798009883735", ep.Value)
 }
 
-// A party's own identity scheme decides its CompanyID scheme. OIOUBL allows
-// only DK:CVR, DK:CPR and ZZZ on the legal entity (F-LIB189) and only DK:SE and
-// ZZZ on the tax scheme (F-LIB195), so a register it has no code for — a GLN,
-// which is how Danish public authorities are addressed — has to fall back to
-// ZZZ instead of being passed off as a CVR number (F-LIB190).
+// A party's identity names its CompanyID register through the ISO 6523 code
+// GOBL keeps in iso-scheme-id. OIOUBL allows only DK:CVR, DK:CPR and ZZZ on the
+// legal entity (F-LIB189) and only DK:SE and ZZZ on the tax scheme (F-LIB195),
+// so a register it has no place for there — a GLN, which is how Danish public
+// authorities are addressed — has to fall back to ZZZ instead of being passed
+// off as a CVR number (F-LIB190).
 func TestConvertCompanyIDScheme(t *testing.T) {
 	tests := []struct {
 		name       string
 		country    l10n.ISOCountryCode
+		typ        cbc.Code
 		scheme     cbc.Code
 		code       cbc.Code
 		wantScheme string
 		wantCode   string
 	}{
 		{name: "no scheme assumes the Danish register", code: "88146328", wantScheme: "DK:CVR", wantCode: "DK88146328"},
-		{name: "CVR keeps its scheme and prefix", scheme: "DK:CVR", code: "88146328", wantScheme: "DK:CVR", wantCode: "DK88146328"},
-		{name: "CPR keeps its scheme unprefixed", scheme: "DK:CPR", code: "1111111118", wantScheme: "DK:CPR", wantCode: "1111111118"},
-		{name: "GLN falls back to ZZZ unprefixed", scheme: "GLN", code: "5798009883735", wantScheme: "ZZZ", wantCode: "5798009883735"},
-		{name: "SE on the legal entity falls back to ZZZ", scheme: "DK:SE", code: "88146328", wantScheme: "ZZZ", wantCode: "88146328"},
+		{name: "a CVR type names its register, prefixed", typ: "CVR", code: "88146328", wantScheme: "DK:CVR", wantCode: "DK88146328"},
+		{name: "the CVR code names its register, prefixed", scheme: "0184", code: "88146328", wantScheme: "DK:CVR", wantCode: "DK88146328"},
+		{name: "a CPR type names its register, unprefixed", typ: "CPR", code: "1111111118", wantScheme: "DK:CPR", wantCode: "1111111118"},
+		{name: "the CPR code names its register, unprefixed", scheme: "9901", code: "1111111118", wantScheme: "DK:CPR", wantCode: "1111111118"},
+		{name: "a register name in the extension is read as its code", scheme: "DK:CVR", code: "88146328", wantScheme: "DK:CVR", wantCode: "DK88146328"},
+		{name: "GLN falls back to ZZZ unprefixed", scheme: "0088", code: "5798009883735", wantScheme: "ZZZ", wantCode: "5798009883735"},
+		{name: "SE on the legal entity falls back to ZZZ", scheme: "0198", code: "DK88146328", wantScheme: "ZZZ", wantCode: "DK88146328"},
 		{name: "a foreign party with no scheme gets ZZZ unprefixed", country: "SE", code: "5566778899", wantScheme: "ZZZ", wantCode: "5566778899"},
 	}
 	for _, test := range tests {
@@ -257,7 +264,7 @@ func TestConvertCompanyIDScheme(t *testing.T) {
 			if country == "" {
 				country = "DK"
 			}
-			id := &org.Identity{Scope: org.IdentityScopeLegal, Code: test.code}
+			id := &org.Identity{Scope: org.IdentityScopeLegal, Type: test.typ, Code: test.code}
 			if test.scheme != "" {
 				id.Ext = tax.ExtensionsOf(cbc.CodeMap{iso.ExtKeySchemeID: test.scheme})
 			}
@@ -278,6 +285,7 @@ func TestConvertCompanyIDScheme(t *testing.T) {
 					Name:       "Den Lille Skole",
 					Identities: []*org.Identity{id},
 					Endpoints:  []*org.Endpoint{{URI: "GLN:5798009883735"}},
+					Emails:     []*org.Email{{Address: "kontor@dls.dk"}},
 					Addresses:  []*org.Address{{Street: "Fredericiavej", Locality: "Helsingør", Code: "3000", Country: country}},
 				},
 				Lines: []*bill.Line{{

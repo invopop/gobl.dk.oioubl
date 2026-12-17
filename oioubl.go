@@ -115,6 +115,10 @@ func buildInvoice(env *gobl.Envelope) (*Invoice, error) {
 	if err := ensureOIOUBLAddon(env, inv); err != nil {
 		return nil, err
 	}
+	env, inv, err := withRegisterCodes(env)
+	if err != nil {
+		return nil, err
+	}
 	base, err := ubl.ConvertInvoice(env, ubl.WithContext(ubl.ContextEN16931))
 	if err != nil {
 		return nil, err
@@ -150,4 +154,19 @@ func ensureOIOUBLAddon(env *gobl.Envelope, inv *bill.Invoice) error {
 		}
 	}
 	return env.Validate()
+}
+
+// withRegisterCodes copies the envelope with the addon's identity normalizer
+// applied to every party, since one signed before the normalizer existed may
+// still name a register as OIOUBL spells it, and is never calculated again.
+func withRegisterCodes(env *gobl.Envelope) (*gobl.Envelope, *bill.Invoice, error) {
+	doc, err := env.Document.Clone()
+	if err != nil {
+		return nil, nil, err
+	}
+	inv := doc.Instance().(*bill.Invoice)
+	for _, p := range identifiedParties(inv) {
+		addon.NormalizeIdentitySchemes(p)
+	}
+	return &gobl.Envelope{Head: env.Head, Document: doc}, inv, nil
 }

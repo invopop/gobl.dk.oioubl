@@ -26,13 +26,13 @@
 				"scope": "legal",
 				"code": "10000009",
 				"ext": {
-					"iso-scheme-id": "DK:CVR"
+					"iso-scheme-id": "0184"
 				}
 			}
 		],
 		"endpoints": [
 			{
-				"uri": "nemhandel:dk:cvr:10000009"
+				"uri": "iso6523-actorid-upis::0184:10000009"
 			}
 		],
 		"addresses": [
@@ -56,7 +56,7 @@
 				"scope": "legal",
 				"code": "10000017",
 				"ext": {
-					"iso-scheme-id": "DK:CVR"
+					"iso-scheme-id": "0184"
 				}
 			}
 		],
@@ -74,7 +74,7 @@
 		],
 		"endpoints": [
 			{
-				"uri": "nemhandel:dk:cvr:10000017"
+				"uri": "iso6523-actorid-upis::0184:10000017"
 			}
 		],
 		"addresses": [
@@ -94,7 +94,10 @@
 			"item": {
 				"name": "Booking Fee (Fixed Rate)",
 				"price": "31676.00",
-				"unit": "one"
+				"unit": "one",
+				"ext": {
+					"untdid-unit": "C62"
+				}
 			},
 			"sum": "31676.00",
 			"taxes": [
@@ -112,7 +115,10 @@
 			"item": {
 				"name": "Sample service fee",
 				"price": "1267.04",
-				"unit": "one"
+				"unit": "one",
+				"ext": {
+					"untdid-unit": "C62"
+				}
 			},
 			"sum": "1267.04",
 			"taxes": [

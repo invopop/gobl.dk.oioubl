@@ -195,7 +195,7 @@ func TestConvertStatusRefusals(t *testing.T) {
 		st.Customer = &org.Party{
 			Name:      "Beispiel GmbH",
 			TaxID:     &tax.Identity{Country: "DE", Code: "111111125"},
-			Endpoints: []*org.Endpoint{{URI: "nemhandel:gln:4035811991021"}},
+			Endpoints: []*org.Endpoint{{URI: "iso6523-actorid-upis::0088:4035811991021"}},
 		}
 		env, err := gobl.Envelop(st)
 		require.NoError(t, err)
@@ -229,8 +229,8 @@ func TestConvertStatusRefusals(t *testing.T) {
 func TestConvertStatusEndpointSelection(t *testing.T) {
 	st := testStatus()
 	st.Customer.Endpoints = []*org.Endpoint{
-		{URI: "iso6523-actorid-upis::0184:88146328"},
-		{URI: "nemhandel:gln:5798009883735"},
+		{URI: "mailto:faktura@kunde.dk"},
+		{URI: "iso6523-actorid-upis::0088:5798009883735"},
 	}
 	ar := convertStatus(t, st)
 	require.NotNil(t, ar.SenderParty.EndpointID)
@@ -289,7 +289,7 @@ func TestStatusRoundTripCreditNote(t *testing.T) {
 
 // TestStatusRoundTripGLNIdentity pins the identity decorations on parse: a GLN
 // legal identity goes out as a ZZZ CompanyID (F-LIB189) with the register named
-// on the endpoint, and parsing must restore the GLN scheme.
+// on the endpoint, and parsing must restore GLN as its ISO 6523 code, 0088.
 func TestStatusRoundTripGLNIdentity(t *testing.T) {
 	st := testStatus()
 	st.Customer = &org.Party{
@@ -297,9 +297,9 @@ func TestStatusRoundTripGLNIdentity(t *testing.T) {
 		Identities: []*org.Identity{{
 			Scope: org.IdentityScopeLegal,
 			Code:  "5798009883735",
-			Ext:   tax.ExtensionsOf(cbc.CodeMap{iso.ExtKeySchemeID: "GLN"}),
+			Ext:   tax.ExtensionsOf(cbc.CodeMap{iso.ExtKeySchemeID: "0088"}),
 		}},
-		Endpoints: []*org.Endpoint{{URI: "nemhandel:gln:5798009883735"}},
+		Endpoints: []*org.Endpoint{{URI: "iso6523-actorid-upis::0088:5798009883735"}},
 	}
 	ar := convertStatus(t, st)
 	data, err := oioubl.Bytes(ar)
@@ -315,7 +315,7 @@ func TestStatusRoundTripGLNIdentity(t *testing.T) {
 	require.NotNil(t, out.Customer)
 	require.Len(t, out.Customer.Identities, 1)
 	id := out.Customer.Identities[0]
-	assert.Equal(t, "GLN", id.Ext.Get(iso.ExtKeySchemeID).String(),
+	assert.Equal(t, "0088", id.Ext.Get(iso.ExtKeySchemeID).String(),
 		"the ZZZ scheme must recover to the endpoint's register")
 	assert.Equal(t, cbc.Code("5798009883735"), id.Code)
 }
