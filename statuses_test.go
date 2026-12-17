@@ -170,7 +170,7 @@ func TestConvertStatusRefusals(t *testing.T) {
 		assert.ErrorContains(t, err, "must be standard or credit-note")
 	})
 
-	t.Run("error key is not an OIOUBL response event", func(t *testing.T) {
+	t.Run("error key is not an OIOUBL status key", func(t *testing.T) {
 		// Every negative OIOUBL answer is a definitive rejection; a status
 		// keyed error has no honest wire code and is refused.
 		st := testStatus()
@@ -178,7 +178,7 @@ func TestConvertStatusRefusals(t *testing.T) {
 		env, err := gobl.Envelop(st)
 		require.NoError(t, err)
 		_, err = oioubl.Convert(env)
-		assert.ErrorContains(t, err, "must be one OIOUBL supports")
+		assert.ErrorContains(t, err, "status key must be one OIOUBL supports")
 	})
 
 	t.Run("response code outside the codelist", func(t *testing.T) {

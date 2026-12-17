@@ -232,7 +232,7 @@ func TestStatusValidation(t *testing.T) {
 		assert.ErrorContains(t, err, "line document reference is required")
 	})
 
-	t.Run("unsupported status event (F-APR018)", func(t *testing.T) {
+	t.Run("unsupported status key (F-APR018)", func(t *testing.T) {
 		st := testStatusResponse(t)
 		st.Lines[0].Key = bill.StatusLinePaid
 		require.NoError(t, st.Calculate())
@@ -240,7 +240,7 @@ func TestStatusValidation(t *testing.T) {
 		assert.ErrorContains(t, err, "F-APR018")
 	})
 
-	t.Run("acknowledged event is supported", func(t *testing.T) {
+	t.Run("acknowledged key is supported", func(t *testing.T) {
 		st := testStatusResponse(t)
 		st.Lines[0].Key = bill.StatusLineAcknowledged
 		require.NoError(t, st.Calculate())
@@ -279,12 +279,12 @@ func TestStatusValidation(t *testing.T) {
 		assert.Equal(t, cbc.Key(""), oioubl.StatusKeyForResponseCode("Bogus"), "an unknown code maps to nothing")
 	})
 
-	t.Run("error key fails the response event rule", func(t *testing.T) {
+	t.Run("error key fails the status key rule", func(t *testing.T) {
 		st := testStatusResponse(t)
 		st.Lines[0].Key = bill.StatusLineError
 		require.NoError(t, st.Calculate())
 		err := rules.Validate(st)
-		assert.ErrorContains(t, err, "must be one OIOUBL supports")
+		assert.ErrorContains(t, err, "status key must be one OIOUBL supports")
 	})
 
 	t.Run("response code extension contradicting the key fails", func(t *testing.T) {

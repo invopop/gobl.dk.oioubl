@@ -54,7 +54,7 @@ func billStatusRules() *rules.Set {
 					// key is refused because every negative responsecode-1.1 answer
 					// is a definitive rejection, not a recoverable error.
 					rules.Field("key",
-						rules.Assert("09", "response status event must be one OIOUBL supports (F-APR018)",
+						rules.Assert("09", "status key must be one OIOUBL supports (F-APR018)",
 							is.In(
 								bill.StatusLineAccepted,
 								bill.StatusLineRejected,
@@ -82,9 +82,9 @@ func billStatusRules() *rules.Set {
 
 // statusKeyForResponseCode names the status key each responsecode-1.1 value
 // means: the business answers keep their meaning, the technical receipt lands
-// on acknowledged and both rejects on rejected. All three rejects are
-// terminal — OIOUBL expects a new document after any of them — so none maps
-// to the error key, which the platform reads as recoverable.
+// on acknowledged, and the profile and technical rejects land on rejected like
+// the business one. None maps to the error key, because every reject is
+// terminal: G26 treats the document as not received and expects a new one.
 var statusKeyForResponseCode = map[cbc.Code]cbc.Key{
 	ResponseCodeBusinessAccept:  bill.StatusLineAccepted,
 	ResponseCodeBusinessReject:  bill.StatusLineRejected,
