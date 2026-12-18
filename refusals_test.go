@@ -1,10 +1,14 @@
 package oioubl_test
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/invopop/gobl"
 	oioubl "github.com/invopop/gobl.dk.oioubl"
+	"github.com/invopop/gobl/bill"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -50,4 +54,26 @@ func TestConvertRefusesForeignProfile(t *testing.T) {
 	_, err = in.Convert()
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "customization id")
+}
+
+// TestConvertFailureReturnsNoDocument pins that a failed Convert hands back no
+// document: a typed nil pointer in the interface would not compare equal to nil.
+func TestConvertFailureReturnsNoDocument(t *testing.T) {
+	t.Run("invoice", func(t *testing.T) {
+		env := loadTestEnvelope(t, filepath.Join(getConvertPath(), "happy-path_real.json"))
+		env.Extract().(*bill.Invoice).Customer = nil
+		doc, err := oioubl.Convert(env)
+		require.Error(t, err)
+		assert.True(t, doc == nil, "got a %T alongside the error", doc)
+	})
+
+	t.Run("status", func(t *testing.T) {
+		st := testStatus()
+		st.Customer = nil
+		env, err := gobl.Envelop(st)
+		require.NoError(t, err)
+		doc, err := oioubl.Convert(env)
+		require.Error(t, err)
+		assert.True(t, doc == nil, "got a %T alongside the error", doc)
+	})
 }
